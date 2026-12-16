@@ -46,10 +46,31 @@ jobs:
         if: steps.deps.outputs.cache-hit != 'true'
         uses: microsoft/setup-msbuild@v2
 
+      # Packages that are already built are kept even if something fails after them
+      - name: Restore packages
+        if: steps.deps.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: vcpkg-packages
+          key: win2022-packages-x64-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: win2022-packages-x64-
+
       - name: Build dependencies (slow, only done once)
+        id: build_deps
         if: steps.deps.outputs.cache-hit != 'true'
         shell: powershell
-        run: ${{ github.workspace }}\windows\Configure-vcpkg.ps1 -platform x64-windows
+        env:
+          VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\vcpkg-packages
+        run: |
+          New-Item -ItemType Directory -Force $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
+          ${{ github.workspace }}\windows\Configure-vcpkg.ps1 -platform x64-windows
+
+      - name: Save packages
+        if: always() && steps.build_deps.outcome != 'skipped'
+        uses: actions/cache/save@v4
+        with:
+          path: vcpkg-packages
+          key: win2022-packages-x64-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Clean up dependencies
         if: steps.deps.outputs.cache-hit != 'true'
@@ -65,7 +86,9 @@ jobs:
           key: ${{ steps.deps.outputs.cache-primary-key }}
 
       - name: Configure
-        run: cmake -S . -B build -A x64 -DVCPKG_TARGET_TRIPLET="x64-windows" -DBUILD_MSVC=ON -DCMAKE_TOOLCHAIN_FILE="${{ github.workspace }}\vcpkg\scripts\buildsystems\vcpkg.cmake"
+        run: |
+          $plugin_args = @(Get-Content vcpkg\plugin_args.txt | Where-Object { $_ })
+          cmake -S . -B build -A x64 -DVCPKG_TARGET_TRIPLET="x64-windows" -DBUILD_MSVC=ON -DCMAKE_TOOLCHAIN_FILE="${{ github.workspace }}\vcpkg\scripts\buildsystems\vcpkg.cmake" $plugin_args
 
       - name: Build
         run: cmake --build build --config $env:BUILD_TYPE --parallel
@@ -85,6 +108,12 @@ jobs:
         run: |
           foreach ($f in "satdump.exe", "satdump-ui.exe", "satdump_core.dll", "plugins\meteor_support.dll", "plugins\elektro_arktika_support.dll", "pipelines\Meteor-M.json") {
             if (-not (Test-Path $f)) { throw "$f is missing!" }
+          }
+          # The Visual C++ runtime, as not everyone has a recent enough one installed
+          foreach ($d in "CRT", "OpenMP") {
+            $dir = Get-ChildItem "$env:VCToolsRedistDir\x64" -Directory -Filter "Microsoft.VC*.$d" | Select-Object -First 1
+            if (-not $dir) { throw "Visual C++ $d runtime not found!" }
+            Copy-Item "$($dir.FullName)\*.dll" .
           }
           Copy-Item ..\..\LICENSE, ..\..\HRPT_TOOLS.md .
 

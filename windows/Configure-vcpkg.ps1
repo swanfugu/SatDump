@@ -144,6 +144,7 @@ if($env:PROCESSOR_ARCHITECTURE -ne $arch)
 Write-Output "Building libusb..."
 git clone https://github.com/HannesFranke-smartoptics/libusb -b raw_io_v2
 cd libusb\msvc
+(Get-Content -raw Base.props) -replace "<TreatWarningAsError>true<", "<TreatWarningAsError>false<" | Set-Content -Encoding UTF8 Base.props #Newer compilers have more warnings
 msbuild -m -v:m -p:Platform=$generator,Configuration=Release .\libusb.sln
 msbuild -m -v:m -p:Platform=$generator,Configuration=Debug .\libusb.sln
 $toolset_used=$(get-childitem ..\build\)[0].Name
@@ -319,16 +320,35 @@ cd ..
 
 # Check everything that should be there is
 $missing = @()
-foreach($name in "airspy", "airspyhf", "rtlsdr", "hackrf", "libiio", "LimeSuite", "bladeRF", "uhd")
+$plugin_args = @()
+$sdr_libs = [ordered]@{
+    "AIRSPY"   = @("airspy.dll")
+    "AIRSPYHF" = @("airspyhf.dll")
+    "RTLSDR"   = @("rtlsdr.dll")
+    "HACKRF"   = @("hackrf.dll")
+    "PLUTOSDR" = @("libiio.dll", "libad9361.dll")
+    "LIMESDR"  = @("LimeSuite.dll")
+    "BLADERF"  = @("bladeRF.dll")
+    "USRP"     = @("uhd.dll")
+}
+foreach($sdr in $sdr_libs.Keys)
 {
-    if(-not (Test-Path "vcpkg\installed\$platform\lib\$name.lib"))
+    foreach($dll in $sdr_libs[$sdr])
     {
-        $missing += $name
+        $lib = $dll -replace "\.dll$", ".lib"
+        if(-not (Test-Path "vcpkg\installed\$platform\bin\$dll") -or -not (Test-Path "vcpkg\installed\$platform\lib\$lib"))
+        {
+            $missing += $sdr
+            $plugin_args += "-DPLUGIN_$($sdr)_SDR_SUPPORT=OFF"
+            break
+        }
     }
 }
+# Build SatDump without what is missing, rather than not at all
+Set-Content -Encoding ASCII vcpkg\plugin_args.txt $plugin_args
 if($missing.Count -gt 0)
 {
-    Write-Output "::warning::Those SDR libraries were not built, and won't be supported : $missing"
+    Write-Output "::warning::These SDRs won't be supported, as their libraries could not be built : $missing"
 }
 if(-not (Test-Path "vcpkg\installed\$platform\lib\volk.lib"))
 {
