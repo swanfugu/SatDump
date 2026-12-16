@@ -233,6 +233,7 @@ namespace ccsds
 
             // Update module stats
             live_lock = deframer->getState() == deframer->STATE_SYNCED;
+            live_sync = deframer->getState() != deframer->STATE_NOSYNC;
             module_stats["deframer_lock"] = live_lock == 1;
             module_stats["viterbi_ber"] = viterbi_ber;
             module_stats["viterbi_lock"] = viterbi_lock;

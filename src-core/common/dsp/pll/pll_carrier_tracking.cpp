@@ -1,5 +1,6 @@
 #include "pll_carrier_tracking.h"
 #include "common/dsp/utils/fast_trig.h"
+#include <algorithm>
 
 #define M_TWOPI (2 * M_PI)
 
@@ -28,6 +29,16 @@ namespace dsp
         {
             input_stream->flush();
             return;
+        }
+
+        // Back to a known frequency if asked to. Also recover if anything invalid got in, as it would never go away
+        float new_freq = reset_freq.exchange(NAN);
+        if (!std::isfinite(d_phase) || !std::isfinite(d_freq))
+            d_phase = d_freq = 0;
+        if (std::isfinite(new_freq))
+        {
+            d_phase = 0;
+            d_freq = std::max(d_min_freq, std::min(d_max_freq, new_freq));
         }
 
         float phase_error = 0;  // Phase error

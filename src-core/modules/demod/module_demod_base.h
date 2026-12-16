@@ -12,6 +12,7 @@
 #include "common/dsp/resamp/smart_resampler.h"
 #include "common/dsp/utils/freq_shift.h"
 #include "common/dsp/utils/snr_estimator.h"
+#include "common/dsp/utils/carrier_watchdog.h"
 #include "common/widgets/constellation.h"
 #include "common/widgets/snr_plot.h"
 #include "common/widgets/fft_plot.h"
@@ -73,6 +74,15 @@ namespace demod
 
         M2M4SNREstimator snr_estimator;
         float snr, peak_snr;
+
+        // To recover after losing the signal. Not used by all demodulators
+        std::unique_ptr<dsp::CarrierWatchdog> carrier_watchdog;
+        bool checkCarrier(int nsymbols, float freq, float &new_freq, bool unmodulated = false);
+
+        // An unmodulated carrier (spur, DC spike...) has an excellent SNR, but symbols that never change
+        bool isUnmodulated(complex_t *symbols, int nsymbols);
+        complex_t symbols_mean = 0;
+        float symbols_power = 0;
 
         bool show_freq = false;
         float display_freq = 0;

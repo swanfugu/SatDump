@@ -120,6 +120,15 @@ namespace demod
         else if (constellation_type == "8psk")
             pll = std::make_shared<dsp::CostasLoopBlock>(rrc->output_stream, d_loop_bw, 8, costas_max_offset);
 
+        // Bring it back if it wanders off
+        if (!d_parameters.contains("carrier_watchdog") || d_parameters["carrier_watchdog"].get<bool>())
+        {
+            if (d_has_carrier)
+                carrier_watchdog = std::make_unique<dsp::CarrierWatchdog>(d_symbolrate, d_parameters["carrier_pll_bw"].get<float>(), M_PI);
+            else
+                carrier_watchdog = std::make_unique<dsp::CarrierWatchdog>(d_symbolrate, d_loop_bw, costas_max_offset);
+        }
+
         if (d_post_costas_dc_blocking)
             post_pll_dc = std::make_shared<dsp::CorrectIQBlock<complex_t>>(pll->output_stream);
 
@@ -194,6 +203,15 @@ namespace demod
 
             // Update freq
             display_freq = dsp::rad_to_hz(pll->getFreq(), final_samplerate);
+
+            // Recover if the signal was lost
+            float new_freq = 0;
+            if (checkCarrier(dat_size, d_has_carrier ? carrier_pll->getFreq() : pll->getFreq(), new_freq, isUnmodulated(rec->output_stream->readBuf, dat_size)))
+            {
+                if (d_has_carrier)
+                    carrier_pll->reset(new_freq);
+                pll->reset(d_has_carrier ? 0 : new_freq);
+            }
 
             if (is_bpsk) // BPSK Only uses the Q branch... So don't output useless data
             {

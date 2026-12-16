@@ -261,6 +261,30 @@ namespace demod
         agc->stop();
     }
 
+    bool BaseDemodModule::isUnmodulated(complex_t *symbols, int nsymbols)
+    {
+        const float alpha = 1.0f / 2000.0f;
+        for (int i = 0; i < nsymbols; i++)
+        {
+            symbols_mean = symbols_mean * (1.0f - alpha) + symbols[i] * alpha;
+            symbols_power = symbols_power * (1.0f - alpha) + (symbols[i].real * symbols[i].real + symbols[i].imag * symbols[i].imag) * alpha;
+        }
+
+        // Don't get stuck on invalid values
+        if (!std::isfinite(symbols_power) || !std::isfinite(symbols_mean.real) || !std::isfinite(symbols_mean.imag))
+            symbols_mean = complex_t(0, 0), symbols_power = 0;
+
+        return symbols_mean.real * symbols_mean.real + symbols_mean.imag * symbols_mean.imag > symbols_power * 0.5f;
+    }
+
+    bool BaseDemodModule::checkCarrier(int nsymbols, float freq, float &new_freq, bool unmodulated)
+    {
+        if (!carrier_watchdog || !carrier_watchdog->update(nsymbols, freq, unmodulated ? 0 : snr, getDownstreamSync(), new_freq))
+            return false;
+        logger->trace("No signal, trying again at %f Hz", dsp::rad_to_hz(new_freq, final_samplerate));
+        return true;
+    }
+
     void BaseDemodModule::drawUI(bool window)
     {
         ImGui::Begin(name.c_str(), NULL, window ? 0 : NOWINDOW_FLAGS);

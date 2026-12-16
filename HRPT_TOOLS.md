@@ -16,3 +16,8 @@ Works with any live pipeline that reports SNR or lock.
 - **Signal Tone**: pitch follows the SNR, to aim an antenna by ear. Steady when locked, pulsing when not
 - **Loss Alarm**: three falling beeps when the signal is lost, two rising beeps when it is back
 - **Signal Log**: writes `signal_log.csv` every second, with SNR, lock, and satellite / rotator position if tracking is used
+
+## Automatic recovery after losing the signal (all PM and PSK modes)
+Without a signal, the demodulator used to wander off in frequency, and could then get stuck on noise or interference until
+processing was stopped and started again. It now remembers where the signal was, follows its doppler drift, and goes back there until it is recovered.
+Can be disabled with `"carrier_watchdog": false` in the demodulator's parameters, in the pipeline file.

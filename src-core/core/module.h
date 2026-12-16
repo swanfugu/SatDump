@@ -66,6 +66,19 @@ public:
     // Same as in module_stats, but safe to read from any thread while running
     std::atomic<float> live_snr{NAN}; // In dB, NAN if not a demodulator
     std::atomic<int> live_lock{-1};   // 1 if locked, 0 if not, -1 if not applicable
+    std::atomic<int> live_sync{-1};   // Same, but also 1 if a lock is yet to be confirmed
+
+    // Modules after this one in a live pipeline, so a demodulator can know if its output is of any use
+    std::vector<std::weak_ptr<ProcessingModule>> live_downstream;
+    int getDownstreamSync()
+    {
+        int sync = -1;
+        for (auto &m : live_downstream)
+            if (auto module = m.lock())
+                if (module->live_sync != -1)
+                    sync = module->live_sync;
+        return sync;
+    }
 
 public:
     static std::string getID();

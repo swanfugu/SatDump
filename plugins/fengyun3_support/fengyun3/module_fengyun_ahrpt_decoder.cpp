@@ -162,6 +162,7 @@ namespace fengyun3
 
             // Update module stats
             live_lock = deframer.getState() == deframer.STATE_SYNCED;
+            live_sync = deframer.getState() != deframer.STATE_NOSYNC;
             module_stats["deframer_lock"] = live_lock == 1;
             module_stats["viterbi1_ber"] = viterbi1.ber();
             module_stats["viterbi1_lock"] = viterbi1.getState();

@@ -72,6 +72,7 @@ namespace noaa
             if (frames.size() > 0)
                 last_frame_time = time(NULL);
             live_lock = last_frame_time != 0 && time(NULL) - last_frame_time <= 1;
+            live_sync = live_lock.load();
 
             // Update module stats
             module_stats["frame_count"] = frame_count / 11090;

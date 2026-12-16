@@ -1,4 +1,5 @@
 #include "costas_loop.h"
+#include <algorithm>
 
 namespace dsp
 {
@@ -18,6 +19,16 @@ namespace dsp
         {
             input_stream->flush();
             return;
+        }
+
+        // Back to a known frequency if asked to. Also recover if anything invalid got in, as it would never go away
+        float new_freq = reset_freq.exchange(NAN);
+        if (!std::isfinite(phase) || !std::isfinite(freq))
+            phase = freq = 0;
+        if (std::isfinite(new_freq))
+        {
+            phase = 0;
+            freq = std::max(freq_limit_min, std::min(freq_limit_max, new_freq));
         }
 
         for (int i = 0; i < nsamples; i++)

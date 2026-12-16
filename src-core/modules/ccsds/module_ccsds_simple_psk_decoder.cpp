@@ -303,6 +303,7 @@ namespace ccsds
 
             // Update module stats
             live_lock = deframer->getState() == deframer->STATE_SYNCED || deframer_qpsk->getState() == deframer_qpsk->STATE_SYNCED;
+            live_sync = deframer->getState() != deframer->STATE_NOSYNC || deframer_qpsk->getState() != deframer_qpsk->STATE_NOSYNC;
             module_stats["deframer_lock"] = live_lock == 1;
             if (d_rs_interleaving_depth != 0)
                 module_stats["rs_avg"] = (errors[0] + errors[1] + errors[2] + errors[3]) / 4;

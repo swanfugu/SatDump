@@ -1,6 +1,8 @@
 #pragma once
 
 #include "common/dsp/block.h"
+#include <atomic>
+#include <cmath>
 
 /*
 Costas loop implementation
@@ -15,6 +17,7 @@ namespace dsp
         int order;
 
         float phase = 0, freq = 0;
+        std::atomic<float> reset_freq{NAN};
         float loop_bw;
         float alpha, beta;
 
@@ -27,5 +30,8 @@ namespace dsp
         CostasLoopBlock(std::shared_ptr<dsp::stream<complex_t>> input, float loop_bw, unsigned int order, float freq_limit = 1.0);
 
         float getFreq() { return freq; }
+
+        // Go back to a given frequency, from any thread. Applied on the next buffer
+        void reset(float freq) { reset_freq = freq; }
     };
 }

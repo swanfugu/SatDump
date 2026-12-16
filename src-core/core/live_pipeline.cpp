@@ -71,6 +71,10 @@ namespace satdump
             prepare_modules(d_pipeline.live_cfg.normal_live);
         }
 
+        // Has to be done before anything is running
+        for (int i = 1; i < (int)modules.size(); i++)
+            modules[0]->live_downstream.push_back(modules[i]);
+
         // Init first module in the chain, always a demod...
         modules[0]->input_stream = stream;
         modules[0]->setInputType(DATA_DSP_STREAM);

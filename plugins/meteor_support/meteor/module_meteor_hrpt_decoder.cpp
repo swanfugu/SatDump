@@ -77,6 +77,7 @@ namespace meteor
                 progress = data_in.tellg();
 
             live_lock = def->getState() == 12;
+            live_sync = def->getState() != 0; // 0 is NOSYNC
             module_stats["deframer_lock"] = live_lock == 1;
 
             if (time(NULL) % 10 == 0 && lastTime != time(NULL))

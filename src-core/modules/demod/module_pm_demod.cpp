@@ -77,6 +77,10 @@ namespace demod
         // RRC
         rrc = std::make_shared<dsp::FIRBlock<complex_t>>(d_resample_after_pll ? agc2->output_stream : pm_psk->output_stream, dsp::firdes::root_raised_cosine(1, final_samplerate, d_symbolrate, d_rrc_alpha, d_rrc_taps));
 
+        // Bring the PLL back if it wanders off
+        if (!d_parameters.contains("carrier_watchdog") || d_parameters["carrier_watchdog"].get<bool>())
+            carrier_watchdog = std::make_unique<dsp::CarrierWatchdog>(d_symbolrate, d_pll_bw, d_pll_max_offset);
+
         // Costas
         costas = std::make_shared<dsp::CostasLoopBlock>(rrc->output_stream, d_loop_bw, 2);
 
@@ -141,6 +145,14 @@ namespace demod
 
             // Update freq
             display_freq = dsp::rad_to_hz(pll->getFreq(), final_samplerate);
+
+            // Recover if the signal was lost
+            float new_freq = 0;
+            if (checkCarrier(dat_size, pll->getFreq(), new_freq))
+            {
+                pll->reset(new_freq);
+                costas->reset(0);
+            }
 
             for (int i = 0; i < dat_size; i++)
             {
