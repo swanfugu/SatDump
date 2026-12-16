@@ -1,3 +1,4 @@
+#include <chrono>
 #include "core/style.h"
 #include "timed_message.h"
 namespace widgets

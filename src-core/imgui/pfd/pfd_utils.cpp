@@ -1,3 +1,4 @@
+#include <chrono>
 #include <algorithm>
 #include <sstream>
 #include "portable-file-dialogs.h"

@@ -273,7 +273,7 @@ if($platform -eq "x64-windows" -or $platform -eq "x86-windows")
     cd LimeSuite
     $null = mkdir build-dir
     cd build-dir
-    cmake $build_args -DENABLE_GUI=OFF $fx3_arg ..
+    cmake $build_args -DENABLE_GUI=OFF -DCMAKE_CXX_FLAGS="/DWIN32 /D_WINDOWS /EHsc /FIchrono" $fx3_arg .. #It forgets to include chrono
     cmake --build . --config Release
     cmake --install .
     cd ..\..
@@ -303,7 +303,9 @@ if($platform -eq "x64-windows" -or $platform -eq "x86-windows")
     cd uhd\host
     $null = mkdir build
     cd build
-    cmake $build_args -DENABLE_MAN_PAGES=OFF -DENABLE_MANUAL=OFF -DENABLE_PYTHON_API=OFF -DENABLE_EXAMPLES=OFF -DENABLE_UTILS=OFF -DENABLE_TESTS=OFF ..
+    # Use the Python in the PATH, which has mako, and not just the newest one installed
+    $python = (Get-Command python).Source
+    cmake $build_args -DPYTHON_EXECUTABLE="$python" -DENABLE_MAN_PAGES=OFF -DENABLE_MANUAL=OFF -DENABLE_PYTHON_API=OFF -DENABLE_EXAMPLES=OFF -DENABLE_UTILS=OFF -DENABLE_TESTS=OFF ..
     cmake --build . --config Release
     cmake --install .
     cd ..\..\..
@@ -354,3 +356,6 @@ if(-not (Test-Path "vcpkg\installed\$platform\lib\volk.lib"))
 {
     throw "Volk was not built!"
 }
+
+# Otherwise, this would be the exit code of the last command, even if it was optional
+exit 0

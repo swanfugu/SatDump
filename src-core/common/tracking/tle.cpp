@@ -1,4 +1,5 @@
 #define SATDUMP_DLL_EXPORT 1
+#include <chrono>
 #include "tle.h"
 #include "common/utils.h"
 #include "logger.h"

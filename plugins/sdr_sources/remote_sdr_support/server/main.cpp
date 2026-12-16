@@ -10,6 +10,7 @@
  * Don't judge the code you might see in there! :)
  **********************************************************************/
 
+#include <chrono>
 #include "logger.h"
 #include "init.h"
 #include "udp_discovery.h"

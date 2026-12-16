@@ -1,4 +1,5 @@
 #define SATDUMP_DLL_EXPORT 1
+#include <chrono>
 #include "pipeline.h"
 #include "logger.h"
 #include <fstream>

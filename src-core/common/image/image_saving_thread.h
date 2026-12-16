@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include "image.h"
 #include <thread>
 #include <mutex>

@@ -1,3 +1,4 @@
+#include <chrono>
 #include "scheduler.h"
 #include "logger.h"
 #include "core/plugin.h"

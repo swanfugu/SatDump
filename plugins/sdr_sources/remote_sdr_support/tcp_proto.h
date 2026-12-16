@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include "logger.h"
 
 #include <sys/types.h>

@@ -1,3 +1,4 @@
+#include <chrono>
 #include "lrit_productizer.h"
 #include "products/image_products.h"
 #include "common/utils.h"

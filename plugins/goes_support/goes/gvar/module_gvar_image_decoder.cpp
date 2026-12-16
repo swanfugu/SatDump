@@ -1,3 +1,4 @@
+#include <chrono>
 #include "module_gvar_image_decoder.h"
 #include "logger.h"
 #include "common/codings/differential/nrzs.h"

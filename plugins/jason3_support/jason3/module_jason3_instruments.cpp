@@ -1,3 +1,4 @@
+#include <chrono>
 #include "module_jason3_instruments.h"
 #include <fstream>
 #include "common/ccsds/ccsds_tm/vcdu.h"
