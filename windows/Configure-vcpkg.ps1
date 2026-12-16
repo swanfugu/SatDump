@@ -126,6 +126,16 @@ if($platform -eq "x64-windows" -or $platform -eq "x86-windows")
 # That was for vcpkg only
 Remove-Item Env:PKG_CONFIG, Env:VCPKG_KEEP_ENV_VARS -ErrorAction SilentlyContinue
 
+# Some sources forget to include chrono, which recent compilers do not forgive
+function Add-Chrono([string[]]$files)
+{
+    foreach($file in $files)
+    {
+        $text = Get-Content -raw $file
+        Set-Content -Encoding UTF8 $file "#include <chrono>`n$text"
+    }
+}
+
 #Start Building Dependencies
 $null = mkdir build
 cd build
@@ -271,9 +281,10 @@ if($platform -eq "x64-windows" -or $platform -eq "x86-windows")
     }
     git clone https://github.com/myriadrf/LimeSuite --depth 1 -b v23.11.0
     cd LimeSuite
+    Add-Chrono src\lms7002m_mcu\MCU_BD.cpp, src\protocols\fifo.h, src\protocols\Streamer.cpp
     $null = mkdir build-dir
     cd build-dir
-    cmake $build_args -DENABLE_GUI=OFF -DCMAKE_CXX_FLAGS="/DWIN32 /D_WINDOWS /EHsc /FIchrono" $fx3_arg .. #It forgets to include chrono
+    cmake $build_args -DENABLE_GUI=OFF $fx3_arg ..
     cmake --build . --config Release
     cmake --install .
     cd ..\..
@@ -301,6 +312,7 @@ if($platform -eq "x64-windows" -or $platform -eq "x86-windows")
     Write-Output "Building UHD..."
     git clone https://github.com/EttusResearch/uhd --depth 1 -b v4.7.0.0
     cd uhd\host
+    Add-Chrono lib\rfnoc\ctrlport_endpoint.cpp, lib\rfnoc\rfnoc_rx_streamer.cpp
     $null = mkdir build
     cd build
     # Use the Python in the PATH, which has mako, and not just the newest one installed

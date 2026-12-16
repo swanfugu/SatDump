@@ -24,4 +24,4 @@ Can be disabled with `"carrier_watchdog": false` in the demodulator's parameters
 
 ## Notes on the Windows version
 - SDRplay : the official API has to be installed, as it is not included anymore
-- LimeSDR USB : may not be supported, depending on whether the FX3 SDK could be downloaded for the build
+- LimeSDR USB : not supported, as the FX3 SDK it needs is not available for download anymore

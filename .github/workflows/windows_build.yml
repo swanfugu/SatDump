@@ -1,12 +1,11 @@
 # Builds SatDump 1.2.2 with the HRPT tools for Windows (x64).
 # - Every push  : portable version and installer, under "Artifacts" on the run's page
-# - Tags (v*)   : same, also published as a release
+# - [release]   : in the commit's message, also publishes it as a release
 name: Windows build
 
 on:
   push:
     branches: ["hrpt-tools-*"]
-    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
@@ -98,6 +97,15 @@ jobs:
         with:
           arch: x64
 
+      # Before the portable version, as it is confused by the libraries copied for it
+      - name: Make the installer
+        continue-on-error: true
+        shell: powershell
+        run: |
+          ${{ github.workspace }}\windows\Get-NSIS-LongStrings.ps1
+          cd ${{ github.workspace }}\build
+          cpack -C $env:BUILD_TYPE
+
       - name: Make the portable version
         shell: powershell
         run: ${{ github.workspace }}\windows\Finish-Release.ps1 -platform x64-windows -BuildPath ${{ github.workspace }}\build -SourcePath ${{ github.workspace }}
@@ -117,19 +125,41 @@ jobs:
           }
           Copy-Item ..\..\LICENSE, ..\..\HRPT_TOOLS.md .
 
+      - name: Test the portable version
+        shell: powershell
+        run: |
+          # As on a computer with nothing else installed
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $copy = "$env:RUNNER_TEMP\SatDump test"
+          Copy-Item -Recurse build\Release $copy
+          cd $copy
+          Add-Type -Namespace Win -Name Dll -MemberDefinition '[DllImport("kernel32", SetLastError=true, CharSet=CharSet.Unicode)] public static extern IntPtr LoadLibrary(string f); [DllImport("kernel32", CharSet=CharSet.Unicode)] public static extern bool SetDllDirectory(string d);'
+          [Win.Dll]::SetDllDirectory($copy) | Out-Null
+          $bad = @()
+          $plugins = Get-ChildItem plugins -Filter *.dll
+          foreach ($p in $plugins) {
+            if ([Win.Dll]::LoadLibrary($p.FullName) -eq [IntPtr]::Zero) { $bad += "$($p.Name) (error $([Runtime.InteropServices.Marshal]::GetLastWin32Error()))" }
+          }
+          Write-Output "Plugins : $($plugins.Name)"
+          Get-ChildItem -File | ForEach-Object { "$($_.Name) $($_.Length)" }
+          if ($bad.Count -gt 0) { throw "Plugins that do not load : $bad" }
+          # Empty frames, so nothing to see, but this goes through the whole program
+          [IO.File]::WriteAllBytes("$copy\test.cadu", (New-Object byte[] 224000))
+          [IO.File]::WriteAllBytes("$copy\test2.cadu", (New-Object byte[] 1024000))
+          foreach ($t in @("elektro_ggak", "test.cadu"), @("meteor_hrpt", "test2.cadu")) {
+            $p = Start-Process .\satdump.exe -ArgumentList $t[0], "cadu", $t[1], "out_$($t[0])" -NoNewWindow -PassThru -RedirectStandardOutput "$($t[0]).log" -RedirectStandardError "$($t[0]).err.log"
+            $null = $p.Handle
+            if (-not $p.WaitForExit(120000)) { $p.Kill(); Get-Content "$($t[0]).log", "$($t[0]).err.log"; throw "$($t[0]) is stuck!" }
+            $log = Get-Content "$($t[0]).log", "$($t[0]).err.log"
+            $log
+            if ($p.ExitCode -ne 0 -or -not ($log -match "Done! Goodbye")) { throw "$($t[0]) failed with $($p.ExitCode)!" }
+          }
+
       - name: Upload portable version
         uses: actions/upload-artifact@v4
         with:
           name: SatDump-1.2.2-HRPT-tools-Windows_x64-Portable
           path: build/Release
-
-      - name: Make the installer
-        continue-on-error: true
-        shell: powershell
-        run: |
-          ${{ github.workspace }}\windows\Get-NSIS-LongStrings.ps1
-          cd ${{ github.workspace }}\build
-          cpack -C $env:BUILD_TYPE
 
       - name: Upload installer
         continue-on-error: true
@@ -138,12 +168,14 @@ jobs:
           name: SatDump-1.2.2-HRPT-tools-Windows_x64-Installer
           path: build/SatDump-*.exe
 
+      # Only for commits with [release] in their message
       - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[release]')
         shell: powershell
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          Compress-Archive -Path build\Release\* -DestinationPath SatDump-HRPT-tools-Windows_x64-Portable.zip
-          $files = @("SatDump-HRPT-tools-Windows_x64-Portable.zip") + @(Get-ChildItem build\SatDump-*.exe -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
-          gh release create "${{ github.ref_name }}" $files --repo "${{ github.repository }}" --title "SatDump 1.2.2 + HRPT tools (${{ github.ref_name }})" --notes-file HRPT_TOOLS.md
+          Compress-Archive -Path build\Release\* -DestinationPath SatDump-1.2.2-HRPT-tools-Windows_x64-Portable.zip
+          $files = @("SatDump-1.2.2-HRPT-tools-Windows_x64-Portable.zip") + @(Get-ChildItem build\SatDump-*.exe -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
+          $tag = "hrpt-tools-${{ github.run_number }}"
+          gh release create $tag $files --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "SatDump 1.2.2 + HRPT tools ($tag)" --notes-file HRPT_TOOLS.md
