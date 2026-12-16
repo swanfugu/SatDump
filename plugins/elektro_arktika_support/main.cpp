@@ -4,6 +4,7 @@
 
 #include "elektro_arktika/instruments/msugs/module_msugs.h"
 #include "elektro_arktika/lrit/module_elektro_lrit_data_decoder.h"
+#include "elektro_arktika/ggak/module_ggak_instruments.h"
 
 #include "msugs_natural_color.h"
 #include "msugs_color_ir_merge.h"
@@ -26,6 +27,7 @@ public:
     {
         REGISTER_MODULE_EXTERNAL(evt.modules_registry, elektro_arktika::msugs::MSUGSDecoderModule);
         REGISTER_MODULE_EXTERNAL(evt.modules_registry, elektro::lrit::ELEKTROLRITDataDecoderModule);
+        REGISTER_MODULE_EXTERNAL(evt.modules_registry, elektro_arktika::ggak::GGAKInstrumentsDecoderModule);
     }
 
     static void provideCppCompositeHandler(const satdump::RequestCppCompositeEvent &evt)
