@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/pipeline.h"
+#include "core/signal_monitor.h"
 #include "libs/ctpl/ctpl_stl.h"
 
 namespace satdump
@@ -14,6 +15,9 @@ namespace satdump
 
     private:
         std::vector<std::future<void>> module_futs;
+
+        std::unique_ptr<SignalMonitor> signal_monitor;
+        void start_monitor();
 
         void prepare_modules(std::vector<std::pair<int, int>> mods);
         void prepare_module(std::string id);

@@ -75,7 +75,7 @@ namespace terra
 
             // Estimate SNR
             snr_estimator.update(rec->output_stream->readBuf, dat_size);
-            snr = snr_estimator.snr();
+            live_snr = snr = snr_estimator.snr();
 
             if (snr > peak_snr)
                 peak_snr = snr;

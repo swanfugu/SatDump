@@ -182,6 +182,8 @@ namespace satdump
         void start_processing();
         void stop_processing();
 
+        void drawSignalMonitorSettings();
+
         void start_recording();
         void stop_recording();
         void load_rec_path_data();

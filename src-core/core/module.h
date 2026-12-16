@@ -6,6 +6,7 @@
 #include <functional>
 #include <memory>
 #include <atomic>
+#include <cmath>
 #include "imgui/imgui_flags.h"
 #include "dll_export.h"
 #include "core/style.h"
@@ -61,6 +62,10 @@ public:
 
 public:
     nlohmann::json module_stats;
+
+    // Same as in module_stats, but safe to read from any thread while running
+    std::atomic<float> live_snr{NAN}; // In dB, NAN if not a demodulator
+    std::atomic<int> live_lock{-1};   // 1 if locked, 0 if not, -1 if not applicable
 
 public:
     static std::string getID();

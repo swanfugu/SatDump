@@ -112,6 +112,8 @@ namespace satdump
                                             logger->info("Start processing...");
                                             modules[num]->process(); }));
         }
+
+        start_monitor();
     }
 
     void LivePipeline::start_client(ctpl::thread_pool &tp)
@@ -156,10 +158,19 @@ namespace satdump
                                             logger->info("Start processing...");
                                             modules[num]->process(); }));
         }
+
+        start_monitor();
+    }
+
+    void LivePipeline::start_monitor()
+    {
+        signal_monitor = std::make_unique<SignalMonitor>(d_output_dir, d_pipeline.name, modules);
     }
 
     void LivePipeline::stop()
     {
+        signal_monitor.reset();
+
         logger->info("Stop processing");
         for (int i = 0; i < (int)modules.size(); i++)
         {

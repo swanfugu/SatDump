@@ -50,6 +50,7 @@ namespace noaa
         logger->info("Decoding to " + d_output_file_hint + ".raw16");
 
         time_t lastTime = 0;
+        time_t last_frame_time = 0;
 
         while (input_data_type == DATA_FILE ? !data_in.eof() : input_active.load())
         {
@@ -66,6 +67,11 @@ namespace noaa
             // Write to file
             if (frames.size() > 0)
                 data_out.write((char *)&frames[0], frames.size() * sizeof(uint16_t));
+
+            // No lock status in this deframer, so consider it locked if frames were received recently (there are 6 per second)
+            if (frames.size() > 0)
+                last_frame_time = time(NULL);
+            live_lock = last_frame_time != 0 && time(NULL) - last_frame_time <= 1;
 
             // Update module stats
             module_stats["frame_count"] = frame_count / 11090;

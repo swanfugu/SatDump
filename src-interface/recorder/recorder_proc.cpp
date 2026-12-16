@@ -2,6 +2,8 @@
 
 #include "main_ui.h"
 #include "logger.h"
+#include "common/audio/audio_sink.h"
+#include "core/signal_monitor.h"
 #include "processing.h"
 
 #ifndef _MSC_VER
@@ -164,6 +166,46 @@ namespace satdump
                     current_decimation = 1;
             }
         }
+    }
+
+    void RecorderApplication::drawSignalMonitorSettings()
+    {
+        auto &settings = signal_monitor_settings;
+        bool changed = false;
+
+        auto checkbox = [&](const char *name, std::atomic<bool> &value, const char *tooltip)
+        {
+            bool v = value;
+            if (ImGui::Checkbox(name, &v))
+            {
+                value = v;
+                changed = true;
+            }
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("%s", tooltip);
+        };
+
+        ImGui::Spacing();
+        ImGui::SeparatorText("Signal Monitor");
+
+        bool no_audio = !audio::has_sink();
+        if (no_audio)
+            style::beginDisabled();
+        checkbox("Signal Tone", settings.tone, "Plays a tone during live processing.\nHigher pitch means better SNR, and it\npulses when there is no lock.");
+        ImGui::SameLine();
+        checkbox("Loss Alarm", settings.alarm, "Beeps when the signal is lost during live processing,\nand again when it is back.");
+        float volume = settings.volume;
+        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.6f);
+        if (ImGui::SliderFloat("Volume##signalmonitor", &volume, 0, 1, "%.2f"))
+            settings.volume = volume;
+        changed |= ImGui::IsItemDeactivatedAfterEdit();
+        if (no_audio)
+            style::endDisabled();
+
+        checkbox("Signal Log", settings.log, "Writes signal_log.csv in the output folder, with SNR,\nlock, and azimuth / elevation if tracking is used.");
+
+        if (changed)
+            settings.save();
     }
 
     void RecorderApplication::start_processing()

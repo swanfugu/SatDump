@@ -1,5 +1,6 @@
 #define SATDUMP_DLL_EXPORT 1
 #include "init.h"
+#include "core/signal_monitor.h"
 #include "logger.h"
 #include "core/module.h"
 #include "core/pipeline.h"
@@ -85,6 +86,9 @@ namespace satdump
         }
 
         loadPlugins();
+
+        // Tone, alarm and log during live processing
+        signal_monitor_settings.load();
 
         // Let plugins know we started
         eventBus->fire_event<config::RegisterPluginConfigHandlersEvent>({config::plugin_config_handlers});

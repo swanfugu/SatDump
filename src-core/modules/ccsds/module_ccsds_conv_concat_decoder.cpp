@@ -232,7 +232,8 @@ namespace ccsds
                 progress = data_in.tellg();
 
             // Update module stats
-            module_stats["deframer_lock"] = deframer->getState() == deframer->STATE_SYNCED;
+            live_lock = deframer->getState() == deframer->STATE_SYNCED;
+            module_stats["deframer_lock"] = live_lock == 1;
             module_stats["viterbi_ber"] = viterbi_ber;
             module_stats["viterbi_lock"] = viterbi_lock;
             if (d_rs_interleaving_depth != 0)

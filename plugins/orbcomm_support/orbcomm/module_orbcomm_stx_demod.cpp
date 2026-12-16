@@ -97,7 +97,7 @@ namespace orbcomm
 
             // Estimate SNR
             snr_estimator.update((complex_t *)rec->output_stream->readBuf, dat_size / 2);
-            snr = snr_estimator.snr();
+            live_snr = snr = snr_estimator.snr();
 
             if (snr > peak_snr)
                 peak_snr = snr;

@@ -302,7 +302,8 @@ namespace ccsds
                 progress = data_in.tellg();
 
             // Update module stats
-            module_stats["deframer_lock"] = deframer->getState() == deframer->STATE_SYNCED || deframer_qpsk->getState() == deframer_qpsk->STATE_SYNCED;
+            live_lock = deframer->getState() == deframer->STATE_SYNCED || deframer_qpsk->getState() == deframer_qpsk->STATE_SYNCED;
+            module_stats["deframer_lock"] = live_lock == 1;
             if (d_rs_interleaving_depth != 0)
                 module_stats["rs_avg"] = (errors[0] + errors[1] + errors[2] + errors[3]) / 4;
 

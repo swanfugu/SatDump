@@ -1,4 +1,5 @@
 #include "tracking_widget.h"
+#include "core/signal_monitor.h"
 #include "imgui/imgui.h"
 #include "logger.h"
 #include "core/config.h"
@@ -11,6 +12,8 @@ namespace satdump
 {
     TrackingWidget::TrackingWidget()
     {
+        SignalMonitor::setTrackingProvider([this]() { return object_tracker.getStatus(); });
+
         try
         {
             qth_lon = config::main_cfg["satdump_general"]["qth_lon"]["value"].get<double>();
@@ -84,6 +87,7 @@ namespace satdump
 
     TrackingWidget::~TrackingWidget()
     {
+        SignalMonitor::setTrackingProvider(nullptr);
         saveConfig();
     }
 

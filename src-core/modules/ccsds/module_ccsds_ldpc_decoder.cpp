@@ -241,7 +241,8 @@ namespace ccsds
 
             // Update module stats
             if (d_internal_stream)
-                module_stats["deframer_lock"] = deframer->getState() == deframer->STATE_SYNCED;
+                live_lock = deframer->getState() == deframer->STATE_SYNCED;
+                module_stats["deframer_lock"] = live_lock == 1;
             module_stats["correlator_lock"] = correlator_locked;
             module_stats["correlator_corr"] = correlator_cor;
             module_stats["ldpc_corr"] = ldpc_corr;

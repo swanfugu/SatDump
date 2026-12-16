@@ -71,7 +71,7 @@ namespace dvb
 
             // Estimate SNR
             snr_estimator.update(buf, size);
-            snr = snr_estimator.snr();
+            live_snr = snr = snr_estimator.snr();
 
             if (snr > peak_snr)
                 peak_snr = snr;

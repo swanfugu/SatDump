@@ -225,7 +225,8 @@ namespace meteor
                 }
 
                 // Update module stats
-                module_stats["deframer_lock"] = deframer->getState() == deframer->STATE_SYNCED;
+                live_lock = deframer->getState() == deframer->STATE_SYNCED;
+                module_stats["deframer_lock"] = live_lock == 1;
                 module_stats["viterbi_ber"] = viterbi_ber;
                 module_stats["viterbi_lock"] = viterbi_lock;
                 module_stats["rs_avg"] = (errors[0] + errors[1] + errors[2] + errors[3]) / 4;

@@ -188,7 +188,7 @@ namespace dvb
 
             // Estimate SNR over slots
             snr_estimator.update(&s2_pll->output_stream->readBuf[90], frame_slot_count * 90);
-            snr = snr_estimator.snr();
+            live_snr = snr = snr_estimator.snr();
 
             if (snr > peak_snr)
                 peak_snr = snr;

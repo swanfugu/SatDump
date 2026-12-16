@@ -18,7 +18,7 @@ private:
                               const PaStreamCallbackTimeInfo *timeInfo, PaStreamCallbackFlags statusFlags,
                               void *userData);
 
-    PaStream *stream;
+    PaStream *stream = nullptr; // Stays null if there is no audio device
 
 public:
     PortAudioSink();

@@ -1,6 +1,7 @@
 #include "live.h"
 #include "common/dsp_source_sink/dsp_sample_source.h"
 #include "core/live_pipeline.h"
+#include "common/audio/audio_sink.h"
 #include <signal.h>
 #include "logger.h"
 #include "init.h"
@@ -43,6 +44,18 @@ int main_live(int argc, char *argv[])
     satdump::tle_file_override = parameters.contains("tle_override") ? parameters["tle_override"].get<std::string>() : "";
     satdump::initSatdump();
     completeLoggerInit();
+
+    // Can also be set in the UI
+    if (parameters.contains("signal_tone"))
+        satdump::signal_monitor_settings.tone = parameters["signal_tone"].get<bool>();
+    if (parameters.contains("signal_alarm"))
+        satdump::signal_monitor_settings.alarm = parameters["signal_alarm"].get<bool>();
+    if (parameters.contains("signal_log"))
+        satdump::signal_monitor_settings.log = parameters["signal_log"].get<bool>();
+    if (parameters.contains("signal_volume"))
+        satdump::signal_monitor_settings.volume = parameters["signal_volume"].get<float>();
+    if (satdump::signal_monitor_settings.tone || satdump::signal_monitor_settings.alarm)
+        audio::registerSinks();
 
     if (parameters.contains("client"))
     {

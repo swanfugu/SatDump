@@ -76,7 +76,8 @@ namespace meteor
             if (input_data_type == DATA_FILE)
                 progress = data_in.tellg();
 
-            module_stats["deframer_lock"] = def->getState() == 12;
+            live_lock = def->getState() == 12;
+            module_stats["deframer_lock"] = live_lock == 1;
 
             if (time(NULL) % 10 == 0 && lastTime != time(NULL))
             {

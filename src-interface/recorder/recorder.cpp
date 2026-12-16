@@ -526,6 +526,8 @@ namespace satdump
 
                     if (!assume_started)
                         style::endDisabled();
+
+                    drawSignalMonitorSettings();
                 }
 
                 if (ImGui::CollapsingHeader("Recording"))
