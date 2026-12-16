@@ -38,7 +38,7 @@ namespace dsp
         if (std::isfinite(new_freq))
         {
             d_phase = 0;
-            d_freq = std::max(d_min_freq, std::min(d_max_freq, new_freq));
+            d_freq = (std::max)(d_min_freq, (std::min)(d_max_freq, new_freq));
         }
 
         float phase_error = 0;  // Phase error

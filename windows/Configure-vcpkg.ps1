@@ -17,19 +17,16 @@ if($platform -eq "x64-windows")
 {
     $generator = "x64"
     $arch = "AMD64"
-    $sdrplay_arch = "x64"
 }
 elseif($platform -eq "x86-windows")
 {
     $generator = "Win32"
     $arch = "X86"
-    $sdrplay_arch = "x86"
 }
 elseif($platform -eq "arm64-windows")
 {
     $generator = "ARM64"
     $arch = "ARM64"
-    $sdrplay_arch = "arm64"
 }
 else
 {
@@ -66,16 +63,68 @@ cd vcpkg
 git checkout 68d3499
 .\bootstrap-vcpkg.bat
 
-# Core packages. libxml2 is for libiio
-.\vcpkg install --triplet $platform pthreads libjpeg-turbo tiff libpng glfw3 libusb fftw3 libxml2 portaudio nng zstd armadillo opencl curl[schannel] hdf5
+# This version of vcpkg wants a pkg-config from MSYS2 that isn't available for download anymore.
+# If there is a MSYS2 around (such as on GitHub), use a current one from there instead.
+$msys_pacman="C:\msys64\usr\bin\pacman.exe"
+$msys_pkgconfig="C:\msys64\mingw64\bin\pkg-config.exe"
+if(Test-Path $msys_pacman)
+{
+    & $msys_pacman -Sy --noconfirm --needed mingw-w64-x86_64-pkgconf
+    if(Test-Path $msys_pkgconfig)
+    {
+        Write-Output "Using $msys_pkgconfig"
+        $env:PKG_CONFIG=$msys_pkgconfig
+        $env:VCPKG_KEEP_ENV_VARS="PKG_CONFIG"
+    }
+}
+
+# The GNOME GitLab does not allow automated downloads anymore. This is the same version, from their GitHub mirror
+$libxml2_port="ports\libxml2\portfile.cmake"
+$libxml2_new="vcpkg_from_git(`n    OUT_SOURCE_PATH SOURCE_PATH`n    URL https://github.com/GNOME/libxml2`n    REF 954e851e1d8d1f4c1dfbdf043623b3c11a1c723c"
+$libxml2_text=(Get-Content -raw $libxml2_port) -replace "(?s)vcpkg_from_gitlab\(.*?HEAD_REF master", $libxml2_new
+Set-Content -Encoding ASCII $libxml2_port $libxml2_text
+
+# Install packages, and stop right there with some details if it did not work
+function Install-Packages([string[]]$packages, [bool]$required=$true)
+{
+    .\vcpkg install --triplet $platform --keep-going $packages | Out-Host
+    if($LASTEXITCODE -eq 0)
+    {
+        return $true
+    }
+
+    Write-Host "================ FAILED : $packages ================"
+    Get-ChildItem buildtrees -Recurse -Filter *.log -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 3 | ForEach-Object {
+        Write-Host "---- $($_.FullName)"
+        Get-Content $_.FullName -Tail 40 | Out-Host
+    }
+    if($required)
+    {
+        throw "Could not install : $packages"
+    }
+    return $false
+}
+
+# Core packages. libxml2 is for libiio. No armadillo, as it needs a Fortran compiler that isn't
+# available for download anymore either. SatDump has its own solver to use instead.
+$null = Install-Packages @("pthreads", "libjpeg-turbo", "tiff", "libpng", "glfw3", "libusb", "fftw3", "libxml2[core,zlib]", "portaudio", "nng", "zstd", "opencl", "curl[schannel]")
+
+# Only for some GEONETCast and official products
+if(-not (Install-Packages @("hdf5") $false))
+{
+    $null = Install-Packages @("hdf5[core,zlib]") $false
+}
 
 # Entirely for UHD...
 if($platform -eq "x64-windows" -or $platform -eq "x86-windows")
 {
-    .\vcpkg install --triplet $platform boost-chrono boost-date-time boost-filesystem boost-program-options boost-system boost-serialization boost-thread `
-                                        boost-test boost-format boost-asio boost-math boost-graph boost-units boost-lockfree boost-circular-buffer        `
-                                        boost-assign boost-dll
+    $null = Install-Packages @("boost-chrono", "boost-date-time", "boost-filesystem", "boost-program-options", "boost-system", "boost-serialization", "boost-thread",
+                               "boost-test", "boost-format", "boost-asio", "boost-math", "boost-graph", "boost-units", "boost-lockfree", "boost-circular-buffer",
+                               "boost-assign", "boost-dll")
 }
+
+# That was for vcpkg only
+Remove-Item Env:PKG_CONFIG, Env:VCPKG_KEEP_ENV_VARS -ErrorAction SilentlyContinue
 
 #Start Building Dependencies
 $null = mkdir build
@@ -207,9 +256,18 @@ rm -recurse -force libad9361-iio
 if($platform -eq "x64-windows" -or $platform -eq "x86-windows")
 {
     Write-Output "Building LimeSuite..."
-    Invoke-WebRequest -Uri "https://www.satdump.org/FX3-SDK.zip" -OutFile FX3-SDK.zip
-    Expand-Archive FX3-SDK.zip .
-    $fx3_arg = "-DFX3_SDK_PATH=$($(Get-Item .\FX3-SDK).FullName)"
+    # Only needed for the LimeSDR USB, and may not be available
+    $fx3_arg = @()
+    try
+    {
+        curl.exe -fsSL -o FX3-SDK.zip "https://www.satdump.org/FX3-SDK.zip"
+        Expand-Archive FX3-SDK.zip .
+        $fx3_arg = @("-DFX3_SDK_PATH=$($(Get-Item .\FX3-SDK).FullName)")
+    }
+    catch
+    {
+        Write-Warning "Could not get the FX3 SDK. The LimeSDR USB will not be supported!"
+    }
     git clone https://github.com/myriadrf/LimeSuite --depth 1 -b v23.11.0
     cd LimeSuite
     $null = mkdir build-dir
@@ -238,7 +296,7 @@ rm -recurse -force bladeRF
 # Not compatible with ARM at this time
 if($platform -eq "x64-windows" -or $platform -eq "x86-windows")
 {
-    rm -recurse -force FX3-SDK, FX3-SDK.zip
+    rm -recurse -force -erroraction silentlycontinue FX3-SDK, FX3-SDK.zip
     Write-Output "Building UHD..."
     git clone https://github.com/EttusResearch/uhd --depth 1 -b v4.7.0.0
     cd uhd\host
@@ -254,17 +312,25 @@ if($platform -eq "x64-windows" -or $platform -eq "x86-windows")
 cd ..
 rm -recurse -force build
 
-#Install SDRPlay API
-Invoke-WebRequest -Uri "https://www.satdump.org/SDRPlay.zip" -OutFile sdrplay.zip
-mkdir sdrplay | Out-Null
-Expand-Archive sdrplay.zip .
-cp sdrplay\API\inc\*.h installed\$platform\include
-cp sdrplay\API\$sdrplay_arch\sdrplay_api.dll installed\$platform\bin
-cp sdrplay\API\$sdrplay_arch\sdrplay_api.lib installed\$platform\lib
-Remove-Item sdrplay -Force -Recurse -ErrorAction SilentlyContinue
-Remove-Item sdrplay.zip
-
 #Clean Up (Some packages are silly)
 mv installed\$platform\lib\*.dll installed\$platform\bin\
 mv installed\$platform\bin\*.lib installed\$platform\lib\
 cd ..
+
+# Check everything that should be there is
+$missing = @()
+foreach($name in "airspy", "airspyhf", "rtlsdr", "hackrf", "libiio", "LimeSuite", "bladeRF", "uhd")
+{
+    if(-not (Test-Path "vcpkg\installed\$platform\lib\$name.lib"))
+    {
+        $missing += $name
+    }
+}
+if($missing.Count -gt 0)
+{
+    Write-Output "::warning::Those SDR libraries were not built, and won't be supported : $missing"
+}
+if(-not (Test-Path "vcpkg\installed\$platform\lib\volk.lib"))
+{
+    throw "Volk was not built!"
+}

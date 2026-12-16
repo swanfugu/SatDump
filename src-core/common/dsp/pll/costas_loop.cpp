@@ -28,7 +28,7 @@ namespace dsp
         if (std::isfinite(new_freq))
         {
             phase = 0;
-            freq = std::max(freq_limit_min, std::min(freq_limit_max, new_freq));
+            freq = (std::max)(freq_limit_min, (std::min)(freq_limit_max, new_freq));
         }
 
         for (int i = 0; i < nsamples; i++)

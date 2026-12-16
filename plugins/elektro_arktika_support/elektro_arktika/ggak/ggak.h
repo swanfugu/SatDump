@@ -5,15 +5,13 @@
  */
 
 #include "common/big_endian.h"
+#include <cstddef>
 #include <cstdint>
 
 namespace elektro_arktika
 {
     namespace ggak
     {
-#ifdef _WIN32
-#pragma pack(push, 1)
-#endif
         struct GGAKFrame
         {
             uint8_t sync[4];
@@ -23,13 +21,8 @@ namespace elektro_arktika
             be_uint32_t timestamp;
             uint8_t payload[209];
             be_uint16_t crc;
-        }
-#ifdef _WIN32
-        ;
-#pragma pack(pop)
-#else
-        __attribute__((packed));
-#endif
+        };
+        static_assert(sizeof(GGAKFrame) == 224, "GGAKFrame must not have any padding!");
 
         double getTimestamp(GGAKFrame *frm);
         bool checkCRC(GGAKFrame *frm);

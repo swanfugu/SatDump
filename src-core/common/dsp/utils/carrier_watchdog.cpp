@@ -66,7 +66,7 @@ namespace dsp
             return f;
         }
 
-        double target = std::min(time, history[count - 1].time + MAX_PREDICTION);
+        double target = (std::min)(time, history[count - 1].time + MAX_PREDICTION);
         return mean_f + slope * (target - mean_t);
     }
 
@@ -79,7 +79,7 @@ namespace dsp
 
         // Noise and spurs are usually well under 2dB. As what is usable depends on the
         // signal, adapt to what was seen when it was good.
-        float threshold = good_snr < 0 ? 2.0f : std::max(1.5, std::min(3.0, good_snr * 0.5));
+        float threshold = good_snr < 0 ? 2.0f : (std::max)(1.5, (std::min)(3.0, good_snr * 0.5));
         bool has_signal = snr >= threshold;
 
         // A sudden drop means the signal is gone, even if something else (such as a spur) still
@@ -133,7 +133,7 @@ namespace dsp
 
             if (has_signal)
             {
-                double a = is_strong ? std::min(1.0, (nsymbols / symbolrate) / 5.0) : 1.0;
+                double a = is_strong ? (std::min)(1.0, (nsymbols / symbolrate) / 5.0) : 1.0;
                 good_snr = good_snr < 0 ? snr : good_snr * (1 - a) + snr * a;
 
                 if (std::isfinite(freq))
@@ -162,8 +162,8 @@ namespace dsp
         // can't be decoded, in which case be a lot more patient
         double wait = usable_since < 0 ? retry_time : no_sync_time;
         if (history.size() == 0) // Still looking for it, this can take a while if it's weak and off-frequency
-            wait = std::max(wait, retry_time * 8);
-        if (time - std::max({last_good, last_reset, usable_since}) < wait)
+            wait = (std::max)(wait, retry_time * 8);
+        if (time - (std::max)({last_good, last_reset, usable_since}) < wait)
             return false;
         if (unexpected && is_strong)
             unexpected_attempts++;
@@ -179,7 +179,7 @@ namespace dsp
         total_resets++;
         last_reset = time;
 
-        new_freq = std::max(-max_freq, std::min(max_freq, predictFrequency() + offset));
+        new_freq = (std::max)(-max_freq, (std::min)(max_freq, predictFrequency() + offset));
         return true;
     }
 }

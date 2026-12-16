@@ -75,7 +75,7 @@ namespace satdump
                 int missing = missing_between(j, i);
                 if (missing < 0)
                     continue;
-                float new_score = score[j] + 1 - std::min(2.0f, missing * 0.25f);
+                float new_score = score[j] + 1 - (std::min)(2.0f, missing * 0.25f);
                 if (new_score > score[i])
                 {
                     score[i] = new_score;
@@ -228,7 +228,7 @@ namespace satdump
             {
                 samples.clear();
                 for (int row : rows)
-                    for (int c = std::max(0, x - 1); c <= std::min<int>(width - 1, x + 1); c++)
+                    for (int c = (std::max)(0, x - 1); c <= std::min<int>(width - 1, x + 1); c++)
                         samples.push_back(output[size_t(row) * width + c]);
 
                 auto middle = samples.begin() + samples.size() / 2;
@@ -240,7 +240,7 @@ namespace satdump
 
                 int value = output[size_t(y) * width + x];
                 // 3 sigmas, with a minimum of 8 on 10-bits
-                edge[x] = std::abs(value - median) > std::max(512.0, 3 * 1.4826 * *middle) ? median : value;
+                edge[x] = std::abs(value - median) > (std::max)(512.0, 3 * 1.4826 * *middle) ? median : value;
             }
             return edge;
         };

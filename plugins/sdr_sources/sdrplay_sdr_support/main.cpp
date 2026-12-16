@@ -1,6 +1,13 @@
+#include "core/config.h"
 #include "core/plugin.h"
 #include "logger.h"
 #include "sdrplay_sdr.h"
+
+#ifdef SDRPLAY_LIB_PATH
+std::string sdrplay_api_path = SDRPLAY_LIB_PATH;
+#else
+std::string sdrplay_api_path = "libsdrplay_api.so";
+#endif
 
 class SDRPlaySDRSupport : public satdump::Plugin
 {
@@ -13,14 +20,6 @@ public:
     void init()
     {
         satdump::eventBus->register_handler<dsp::RegisterDSPSampleSourcesEvent>(registerSources);
-
-        sdrplay_api_ErrT error = sdrplay_api_Open();
-        if (error != sdrplay_api_Success)
-        {
-            logger->error("Could not open the SDRPlay API, perhaps the service is not running?");
-            return;
-        }
-        logger->info("SDRPlay API is ready!");
     }
 
     static void registerSources(const dsp::RegisterDSPSampleSourcesEvent &evt)

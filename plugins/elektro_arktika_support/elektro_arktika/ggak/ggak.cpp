@@ -11,7 +11,7 @@ namespace elektro_arktika
         {
             uint8_t *cadu = (uint8_t *)frm;
             uint16_t sum = 0;
-            for (size_t i = 0; i < 222; i++)
+            for (int i = 0; i < 222; i++)
                 sum += cadu[i];
             return sum == (cadu[222] << 8 | cadu[223]);
         }

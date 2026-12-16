@@ -57,7 +57,7 @@ namespace satdump
     {
         if (!std::isfinite(snr))
             snr = 0;
-        return 200.0f * powf(2.0f, std::max(0.0f, std::min(20.0f, snr)) / 5.0f);
+        return 200.0f * powf(2.0f, (std::max)(0.0f, (std::min)(20.0f, snr)) / 5.0f);
     }
 
     void SignalToneGenerator::notify(Event e)
@@ -78,7 +78,7 @@ namespace satdump
             double wanted_gain = 0;
 
             // Glide towards the current SNR, over about 50ms
-            frequency += (target - frequency) * std::min(1.0, step / 0.05);
+            frequency += (target - frequency) * (std::min)(1.0, step / 0.05);
             double freq = frequency;
 
             if (tone) // Steady when locked, pulsing when not
@@ -106,10 +106,10 @@ namespace satdump
             }
 
             // Smooth edges, to avoid clicks
-            gain += (wanted_gain - gain) * std::min(1.0, step / 0.004);
+            gain += (wanted_gain - gain) * (std::min)(1.0, step / 0.004);
 
             phase = fmod(phase + 2 * M_PI * freq * step, 2 * M_PI);
-            out[i] = int16_t(sin(phase) * gain * std::max(0.0f, std::min(1.0f, volume)) * 32000.0);
+            out[i] = int16_t(sin(phase) * gain * (std::max)(0.0f, (std::min)(1.0f, volume)) * 32000.0);
 
             time += step;
             event_time += step;
@@ -260,7 +260,7 @@ namespace satdump
                     lock = module->live_lock;
             }
             if (std::isfinite(snr))
-                peak_snr = std::max(peak_snr, snr);
+                peak_snr = (std::max)(peak_snr, snr);
 
             auto event = detector.update(time, lock != -1 ? lock == 1 : (std::isfinite(snr) && snr >= snr_threshold));
 

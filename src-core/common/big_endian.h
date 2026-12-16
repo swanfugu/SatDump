@@ -2,81 +2,35 @@
 
 /**
  * @file big_endian.h
- * @brief Big endian integer structs
+ * @brief Big endian integer structs. Only made of bytes, so they can be
+ * used in packed structures on any compiler
  */
 
+#include <cstddef>
 #include <cstdint>
-#if defined(_WIN32)
-#include <WS2tcpip.h>
-#include <winsock2.h>
-#else
-#include <arpa/inet.h> // for ntohs() etc.
-#endif
-#include <stdint.h>
 
-#ifdef _WIN32
-#pragma pack(push, 1)
-#endif
-/**
- * @brief Creates an unsigned 2-byte integer from big-endian bytes
- *
- */
 class be_uint16_t
 {
 public:
-    be_uint16_t() : be_val_(0) {}
-    // Transparently cast from uint16_t
-    be_uint16_t(const uint16_t &val) : be_val_(htons(val)) {}
-    // Transparently cast to uint16_t
-    operator uint16_t() const { return ntohs(be_val_); }
+    be_uint16_t() {}
+    be_uint16_t(uint16_t v) : b{uint8_t(v >> 8), uint8_t(v)} {}
+    operator uint16_t() const { return uint16_t(b[0] << 8 | b[1]); }
 
 private:
-    uint16_t be_val_;
-}
-#ifdef _WIN32
-;
-#else
-__attribute__((packed));
-#endif
-#ifdef _WIN32
-#pragma pack(pop)
-#endif
-///////////////////////////////////
-#ifdef _WIN32
-#pragma pack(push, 1)
-#endif
-/**
- * @brief Creates an unsigned 4-byte integer from big-endian bytes
- *
- */
+    uint8_t b[2] = {0, 0};
+};
+
 class be_uint32_t
 {
 public:
-    be_uint32_t() : be_val_(0) {}
-    // Transparently cast from uint32_t
-    be_uint32_t(const uint32_t &val) : be_val_(htonl(val)) {}
-    // Transparently cast to uint32_t
-    operator uint32_t() const { return ntohl(be_val_); }
+    be_uint32_t() {}
+    be_uint32_t(uint32_t v) : b{uint8_t(v >> 24), uint8_t(v >> 16), uint8_t(v >> 8), uint8_t(v)} {}
+    operator uint32_t() const { return uint32_t(b[0]) << 24 | uint32_t(b[1]) << 16 | uint32_t(b[2]) << 8 | uint32_t(b[3]); }
 
 private:
-    uint32_t be_val_;
-}
-#ifdef _WIN32
-;
-#else
-__attribute__((packed));
-#endif
-#ifdef _WIN32
-#pragma pack(pop)
-#endif
-///////////////////////////////////
-#ifdef _WIN32
-#pragma pack(push, 1)
-#endif
-/**
- * @brief Takes 6 bytes, creates an unsigned 48-bit integer in big endian. Stored in a 64 bit signed integer
- *
- */
+    uint8_t b[4] = {0, 0, 0, 0};
+};
+
 struct be_uint48_t
 {
     uint8_t bytes[6];
@@ -87,41 +41,4 @@ struct be_uint48_t
     }
 
     operator uint64_t() const { return value(); }
-}
-
-#ifdef _WIN32
-;
-#else
-__attribute__((packed));
-#endif
-#ifdef _WIN32
-#pragma pack(pop)
-#endif
-//////////////////////////////
-#ifdef _WIN32
-#pragma pack(push, 1)
-#endif
-/**
- * @brief Creates an unsigned 8-byte integer from big-endian bytes
- *
- */
-class be_uint64_t
-{
-public:
-    be_uint64_t() : be_val_(0) {}
-    // Transparently cast from uint32_t
-    be_uint64_t(const uint64_t &val) : be_val_(htonl(val)) {}
-    // Transparently cast to uint32_t
-    operator uint64_t() const { return ntohl(be_val_); }
-
-private:
-    uint64_t be_val_;
-}
-#ifdef _WIN32
-;
-#else
-__attribute__((packed));
-#endif
-#ifdef _WIN32
-#pragma pack(pop)
-#endif
+};

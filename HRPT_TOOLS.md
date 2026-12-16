@@ -21,3 +21,7 @@ Works with any live pipeline that reports SNR or lock.
 Without a signal, the demodulator used to wander off in frequency, and could then get stuck on noise or interference until
 processing was stopped and started again. It now remembers where the signal was, follows its doppler drift, and goes back there until it is recovered.
 Can be disabled with `"carrier_watchdog": false` in the demodulator's parameters, in the pipeline file.
+
+## Notes on the Windows version
+- SDRplay : the official API has to be installed, as it is not included anymore
+- LimeSDR USB : may not be supported, depending on whether the FX3 SDK could be downloaded for the build

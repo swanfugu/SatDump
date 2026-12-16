@@ -193,8 +193,8 @@ namespace elektro_arktika
             double start = INFINITY, end = -INFINITY;
             for (auto &ch : channels)
                 for (double t : ch.time)
-                    start = std::min(start, t), end = std::max(end, t);
-            double duration = std::max(1.0, end - start);
+                    start = (std::min)(start, t), end = (std::max)(end, t);
+            double duration = (std::max)(1.0, end - start);
 
             image::TextDrawer drawer;
             drawer.init_font(resources::getResourcePath("fonts/font.ttf"));
@@ -294,7 +294,7 @@ namespace elektro_arktika
                 ImGui::TextDisabled("(indicative)");
 
                 // A SKL or SKIF frame only comes every ~14 seconds
-                float height = std::max(160 * ui_scale, ImGui::GetContentRegionAvail().y - (streamingInput ? 0 : 30 * ui_scale));
+                float height = (std::max)(160 * ui_scale, ImGui::GetContentRegionAvail().y - (streamingInput ? 0 : 30 * ui_scale));
                 if (ImPlot::BeginPlot("##ggakplot", ImVec2(ImGui::GetContentRegionAvail().x, height), ImPlotFlags_NoLegend | ImPlotFlags_NoMouseText))
                 {
                     ImPlot::SetupAxes(nullptr, nullptr, ImPlotAxisFlags_AutoFit, ImPlotAxisFlags_AutoFit);
