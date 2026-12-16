@@ -27,6 +27,18 @@
                 "value": -1,
                 "name": "Year Override",
                 "description": "Override of the year used for timestamps.\nRequired when you are processing your file\nin a different year than the data was created."
+            },
+            "fill_missing": {
+                "type": "bool",
+                "value": false,
+                "name": "Fill Missing Data",
+                "description": "Creates \"MSU-MR (Filled)\" folder, which restores lines\nlost to interference or signal drop-outs"
+            },
+            "max_fill_lines": {
+                "type": "int",
+                "value": 0,
+                "name": "Max Fill Lines",
+                "description": "Longest gap to interpolate, in lines. Longer gaps\nare left black. 0 to leave all of them black.\nOnly used with Fill Missing Data"
             }
         },
         "work": {

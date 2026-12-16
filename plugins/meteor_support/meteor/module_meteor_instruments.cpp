@@ -1,6 +1,8 @@
 #include "module_meteor_instruments.h"
+#include "common/line_filler.h"
 #include <fstream>
 #include "logger.h"
+#include <algorithm>
 #include <filesystem>
 #include "imgui/imgui.h"
 #include "common/utils.h"
@@ -43,6 +45,8 @@ namespace meteor
 
             std::vector<double> msumr_timestamps;
             std::vector<uint8_t> msumr_ids;
+            std::vector<double> msumr_times_of_day; // Moscow time, does not need BIS-M to be decoded
+            std::vector<bool> msumr_truncated;
 
             nlohmann::json msu_mr_telemetry;
             nlohmann::json msu_mr_telemetry_calib;
@@ -98,6 +102,14 @@ namespace meteor
                         msumr_timestamps.push_back(-1);
                         mtvza_reader.latest_msumr_timestamp = mtvza_reader2.latest_msumr_timestamp = -1;
                     }
+
+                    if (msumr_frame[8] < 24 && msumr_frame[9] < 60 && msumr_frame[10] < 60)
+                        msumr_times_of_day.push_back((msumr_frame[8]) * 3600.0 + (msumr_frame[9]) * 60.0 + (msumr_frame[10] + 0.0) + double(msumr_frame[11] / 255.0));
+                    else
+                        msumr_times_of_day.push_back(-1);
+
+                    // If CADUs were lost in the middle of a line, the deframer pads the end with zeros (and what's after the loss is garbage)
+                    msumr_truncated.push_back(std::all_of(msumr_frame.begin() + 11810, msumr_frame.begin() + 11840, [](uint8_t v) { return v == 0; }));
 
                     msumr_ids.push_back(msumr_frame[12] >> 4);
                     parseMSUMRTelemetry(msu_mr_telemetry, msu_mr_telemetry_calib, msumr_timestamps.size() - 1, msumr_frame.data());
@@ -257,6 +269,76 @@ namespace meteor
                 saveJsonFile(directory + "/telemetry.json", msu_mr_telemetry);
                 msumr_products.save(directory);
                 dataset.products_list.push_back("MSU-MR");
+
+                if (d_parameters.contains("fill_missing") && d_parameters["fill_missing"].get<bool>() && msumr_reader.lines > 0)
+                {
+                    std::string fill_directory = d_output_file_hint.substr(0, d_output_file_hint.rfind('/')) + "/MSU-MR (Filled)";
+
+                    if (!std::filesystem::exists(fill_directory))
+                        std::filesystem::create_directory(fill_directory);
+
+                    size_t max_fill_lines = 0; // Leave gaps black by default
+                    if (d_parameters.contains("max_fill_lines"))
+                        max_fill_lines = d_parameters["max_fill_lines"];
+
+                    // Passes over midnight (Moscow time)
+                    size_t before_midnight = 0, after_midnight = 0;
+                    for (double &v : msumr_times_of_day)
+                    {
+                        before_midnight += v > 82800;
+                        after_midnight += v >= 0 && v < 3600;
+                    }
+                    if (before_midnight > msumr_times_of_day.size() / 20 && after_midnight > msumr_times_of_day.size() / 20)
+                        for (double &v : msumr_times_of_day)
+                            if (v >= 0 && v < 43200)
+                                v += 86400;
+
+                    // No error correction on this downlink, so check the contents as well
+                    std::vector<bool> msumr_corrupted = msumr_reader.findScrambledLines();
+                    for (size_t i = 0; i < msumr_corrupted.size(); i++)
+                        msumr_corrupted[i] = msumr_corrupted[i] || msumr_truncated[i];
+
+                    // Time of a line, from the 665.4kbps downlink, carrying 948 bytes of MSU-MR every 1024, and 11850 bytes per line
+                    const double line_period = (11850 * 8) / (665400.0 * (948.0 / 1024.0));
+                    satdump::LineMap map = satdump::find_missing_lines(msumr_times_of_day, msumr_corrupted, line_period, true);
+                    logger->info("Filling missing data... %d lines missing, %d corrupted", (int)map.inserted, (int)map.discarded);
+
+                    // Back to full timestamps
+                    std::vector<double> days;
+                    for (size_t i = 0; i < msumr_timestamps.size(); i++)
+                        if (msumr_timestamps[i] != -1 && msumr_times_of_day[i] != -1)
+                            days.push_back(std::round(msumr_timestamps[i] - msumr_times_of_day[i]));
+                    double day = most_common(days.begin(), days.end(), -1.0);
+                    for (double &v : map.timestamps)
+                        v = (v == -1 || day == -1) ? -1 : (day + v);
+
+                    // Calibration data, per line
+                    nlohmann::json filled_calib_cfg = calib_cfg;
+                    std::vector<int> closest = satdump::closest_lines(map);
+                    for (int c = 0; c < 6; c++)
+                    {
+                        for (int l = 0; l < 2; l++)
+                        {
+                            std::vector<uint16_t> view;
+                            for (int line : closest)
+                                view.push_back(line == -1 ? 0 : msumr_reader.calibration_info[c][l][line]);
+                            filled_calib_cfg["vars"]["views"][c][l] = view;
+                        }
+                    }
+
+                    nlohmann::json temps = nlohmann::json::array();
+                    for (int line : map.source)
+                        temps.push_back(line != -1 && line < (int)msu_mr_telemetry_calib.size() ? msu_mr_telemetry_calib[line] : nlohmann::json());
+                    filled_calib_cfg["vars"]["temps"] = temps;
+
+                    for (int i = 0; i < 6; i++)
+                        msumr_products.images[i].image = msumr_reader.getChannelFilled(i, map, max_fill_lines);
+                    msumr_products.set_calibration(filled_calib_cfg);
+                    msumr_products.set_timestamps(map.timestamps);
+
+                    msumr_products.save(fill_directory);
+                    dataset.products_list.push_back("MSU-MR (Filled)");
+                }
 
                 msumr_status = DONE;
             }

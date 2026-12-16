@@ -235,6 +235,30 @@ namespace noaa
                     avhrr_products.save(directory);
                     dataset.products_list.push_back("AVHRR");
 
+                    if (d_parameters.contains("fill_missing") && d_parameters["fill_missing"].get<bool>() && avhrr_reader.lines > 0)
+                    {
+                        std::string fill_directory = d_output_file_hint.substr(0, d_output_file_hint.rfind('/')) + "/AVHRR (Filled)";
+
+                        if (!std::filesystem::exists(fill_directory))
+                            std::filesystem::create_directories(fill_directory);
+
+                        size_t max_fill_lines = 0; // Leave gaps black by default
+                        if (d_parameters.contains("max_fill_lines"))
+                            max_fill_lines = d_parameters["max_fill_lines"];
+
+                        satdump::LineMap map = avhrr_reader.findMissingLines(true);
+                        logger->info("Filling missing data... %d lines missing, %d corrupted", (int)map.inserted, (int)map.discarded);
+
+                        for (int i = 0; i < 6; i++)
+                            avhrr_products.images[i].image = avhrr_reader.getChannelFilled(i, map, max_fill_lines);
+                        if (calib_coefs.contains(sat_name))
+                            avhrr_products.set_calibration(avhrr_reader.getCalibFilled(map));
+                        avhrr_products.set_timestamps(map.timestamps);
+
+                        avhrr_products.save(fill_directory);
+                        dataset.products_list.push_back("AVHRR (Filled)");
+                    }
+
                     avhrr_status = DONE;
                 }
 

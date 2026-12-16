@@ -1,6 +1,7 @@
 #pragma once
 
 #include "common/ccsds/ccsds.h"
+#include "common/line_filler.h"
 #include "common/image/image.h"
 #include "noaa/tip_time_parser.h"
 #include "nlohmann/json.hpp"
@@ -45,6 +46,7 @@ namespace noaa_metop
             void line2image(uint16_t *buff, int pos, int width, bool is_ch3a);
             std::vector<uint16_t> prt_buffer;
             std::vector<std::array<view_pair, 3>> views;
+            std::vector<bool> corrupted; // MetOp only, NOAA has no checksum
 
             uint16_t blb_limits[3] = {400, 250, 250};
 
@@ -61,6 +63,11 @@ namespace noaa_metop
             void work_noaa(uint16_t *buffer);
             image::Image getChannel(int channel);
             void calibrate(nlohmann::json calib_coefs);
+
+            // To fill in missing lines. Calibration has to be done first!
+            satdump::LineMap findMissingLines(bool drop_torn);
+            image::Image getChannelFilled(int channel, const satdump::LineMap &map, size_t max_fill);
+            nlohmann::json getCalibFilled(const satdump::LineMap &map);
         };
     } // namespace noaa_metop
 } // namespace metop

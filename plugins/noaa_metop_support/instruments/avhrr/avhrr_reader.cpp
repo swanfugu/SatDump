@@ -7,6 +7,17 @@ namespace noaa_metop
 {
     namespace avhrr
     {
+        // Checksum at the end of MetOp packets, XOR of all 16-bits words
+        static bool checkVerticalParity(ccsds::CCSDSPacket &packet)
+        {
+            uint16_t checksum = 0;
+            for (size_t i = 0; i + 1 < 6; i += 2)
+                checksum ^= packet.header.raw[i] << 8 | packet.header.raw[i + 1];
+            for (size_t i = 0; i + 1 < packet.payload.size(); i += 2) // Includes the checksum itself, result must be 0
+                checksum ^= packet.payload[i] << 8 | packet.payload[i + 1];
+            return checksum == 0;
+        }
+
         AVHRRReader::AVHRRReader(bool gac, int year) : gac_mode(gac), width(gac_mode ? 409 : 2048), ttp(year)
         {
             for (int i = 0; i < 6; i++)
@@ -28,6 +39,8 @@ namespace noaa_metop
                 return;
 
             timestamps.push_back(ccsds::parseCCSDSTimeFull(packet, 10957));
+
+            corrupted.push_back(!checkVerticalParity(packet)); // Also catches truncated packets
 
             // Convert AVHRR payload into 10-bits values
             repackBytesTo10bits(&packet.payload[14], 12944, avhrr_buffer);
@@ -236,6 +249,32 @@ namespace noaa_metop
         image::Image AVHRRReader::getChannel(int channel)
         {
             return image::Image(channels[channel].data(), 16, width, lines, 1);
+        }
+
+        satdump::LineMap AVHRRReader::findMissingLines(bool drop_torn)
+        {
+            // 6 lines per second, GAC only transmits one out of 3
+            return satdump::find_missing_lines(timestamps, corrupted, gac_mode ? 0.5 : (1.0 / 6.0), drop_torn);
+        }
+
+        image::Image AVHRRReader::getChannelFilled(int channel, const satdump::LineMap &map, size_t max_fill)
+        {
+            std::vector<uint16_t> filled = satdump::fill_missing_lines(channels[channel], width, map, max_fill);
+            return image::Image(filled.data(), 16, width, map.source.size(), 1);
+        }
+
+        nlohmann::json AVHRRReader::getCalibFilled(const satdump::LineMap &map)
+        {
+            nlohmann::json calib = calib_out;
+            if (calib.contains("vars") && calib["vars"].contains("perLine_perChannel"))
+            {
+                const nlohmann::json &input = calib_out["vars"]["perLine_perChannel"];
+                nlohmann::json output = nlohmann::json::array();
+                for (int line : satdump::closest_lines(map))
+                    output.push_back(line != -1 && line < (int)input.size() ? input[line] : nlohmann::json());
+                calib["vars"]["perLine_perChannel"] = output;
+            }
+            return calib;
         }
 
         void AVHRRReader::line2image(uint16_t *buff, int pos, int width, bool is_ch3a)

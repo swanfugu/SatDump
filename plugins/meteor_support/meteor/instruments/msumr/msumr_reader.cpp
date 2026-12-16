@@ -63,5 +63,19 @@ namespace meteor
         {
             return image::Image(channels[channel].data(), 16, 1572, lines, 1);
         }
+
+        std::vector<bool> MSUMRReader::findScrambledLines()
+        {
+            std::vector<const std::vector<uint16_t> *> all;
+            for (int i = 0; i < 6; i++)
+                all.push_back(&channels[i]);
+            return satdump::find_scrambled_lines(all, 1572, lines);
+        }
+
+        image::Image MSUMRReader::getChannelFilled(int channel, const satdump::LineMap &map, size_t max_fill)
+        {
+            std::vector<uint16_t> filled = satdump::fill_missing_lines(channels[channel], 1572, map, max_fill);
+            return image::Image(filled.data(), 16, 1572, map.source.size(), 1);
+        }
     } // namespace msumr
 } // namespace meteor
