@@ -1,0 +1,120 @@
+# Builds SatDump 1.2.2 with the HRPT tools for Windows (x64).
+# - Every push  : portable version and installer, under "Artifacts" on the run's page
+# - Tags (v*)   : same, also published as a release
+name: Windows build
+
+on:
+  push:
+    branches: ["hrpt-tools-*"]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write # To create releases
+
+env:
+  BUILD_TYPE: Release
+  # Some dependencies are too old for CMake 4 otherwise
+  CMAKE_POLICY_VERSION_MINIMUM: "3.5"
+
+jobs:
+  build_windows_x64:
+    runs-on: windows-2022 # windows-2019, used by the original 1.2.2, does not exist anymore
+    timeout-minutes: 350
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore dependencies
+        uses: actions/cache/restore@v4
+        id: deps
+        with:
+          path: vcpkg
+          key: win2022-deps-x64-${{ hashFiles('windows/Configure-vcpkg.ps1') }}
+
+      - name: Set up Python
+        if: steps.deps.outputs.cache-hit != 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install mako
+        if: steps.deps.outputs.cache-hit != 'true'
+        run: pip install mako setuptools
+
+      - name: Add msbuild to PATH
+        if: steps.deps.outputs.cache-hit != 'true'
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build dependencies (slow, only done once)
+        if: steps.deps.outputs.cache-hit != 'true'
+        shell: powershell
+        run: ${{ github.workspace }}\windows\Configure-vcpkg.ps1 -platform x64-windows
+
+      - name: Clean up dependencies
+        if: steps.deps.outputs.cache-hit != 'true'
+        shell: powershell
+        run: rm -recurse -force -erroraction silentlycontinue vcpkg/packages, vcpkg/downloads, vcpkg/buildtrees
+
+      # Saved right away, so that a failure later on does not mean starting over
+      - name: Save dependencies
+        if: steps.deps.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: vcpkg
+          key: ${{ steps.deps.outputs.cache-primary-key }}
+
+      - name: Configure
+        run: cmake -S . -B build -A x64 -DVCPKG_TARGET_TRIPLET="x64-windows" -DBUILD_MSVC=ON -DCMAKE_TOOLCHAIN_FILE="${{ github.workspace }}\vcpkg\scripts\buildsystems\vcpkg.cmake"
+
+      - name: Build
+        run: cmake --build build --config $env:BUILD_TYPE --parallel
+
+      - name: Set up dumpbin
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Make the portable version
+        shell: powershell
+        run: ${{ github.workspace }}\windows\Finish-Release.ps1 -platform x64-windows -BuildPath ${{ github.workspace }}\build -SourcePath ${{ github.workspace }}
+
+      - name: Check the files are there
+        shell: powershell
+        working-directory: build/Release
+        run: |
+          foreach ($f in "satdump.exe", "satdump-ui.exe", "satdump_core.dll", "plugins\meteor_support.dll", "plugins\elektro_arktika_support.dll", "pipelines\Meteor-M.json") {
+            if (-not (Test-Path $f)) { throw "$f is missing!" }
+          }
+          Copy-Item ..\..\LICENSE, ..\..\HRPT_TOOLS.md .
+
+      - name: Upload portable version
+        uses: actions/upload-artifact@v4
+        with:
+          name: SatDump-1.2.2-HRPT-tools-Windows_x64-Portable
+          path: build/Release
+
+      - name: Make the installer
+        continue-on-error: true
+        shell: powershell
+        run: |
+          ${{ github.workspace }}\windows\Get-NSIS-LongStrings.ps1
+          cd ${{ github.workspace }}\build
+          cpack -C $env:BUILD_TYPE
+
+      - name: Upload installer
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: SatDump-1.2.2-HRPT-tools-Windows_x64-Installer
+          path: build/SatDump-*.exe
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Compress-Archive -Path build\Release\* -DestinationPath SatDump-HRPT-tools-Windows_x64-Portable.zip
+          $files = @("SatDump-HRPT-tools-Windows_x64-Portable.zip") + @(Get-ChildItem build\SatDump-*.exe -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
+          gh release create "${{ github.ref_name }}" $files --repo "${{ github.repository }}" --title "SatDump 1.2.2 + HRPT tools (${{ github.ref_name }})" --notes-file HRPT_TOOLS.md

@@ -1,0 +1,18 @@
+# SatDump 1.2.2 + HRPT tools
+
+This is an **unofficial** version of [SatDump](https://github.com/SatDump/SatDump) 1.2.2, with a few additions.
+Please do not report issues with it to the SatDump developers. Like SatDump, it is under the GPLv3 license, and the full source is in this repository.
+
+## Fill Missing Data (METEOR HRPT, NOAA HRPT, MetOp AHRPT)
+Lines lost to signal drop-outs are normally left out, so the image ends up shorter. With this option, an additional
+"(Filled)" product is created with every line where it belongs. `Max Fill Lines` is the longest gap to interpolate. With 0, the default, all gaps are left black.
+
+## Live GGAK (ELEKTRO-L, ARKTIKA-M)
+The SKL and SKIF instruments are decoded and plotted live. CSV files and graphs are saved to the output folder.
+The decoding comes from newer versions of SatDump. Scaling is empirical, so values are only indicative.
+
+## Signal Monitor (Recorder > Processing)
+Works with any live pipeline that reports SNR or lock.
+- **Signal Tone**: pitch follows the SNR, to aim an antenna by ear. Steady when locked, pulsing when not
+- **Loss Alarm**: three falling beeps when the signal is lost, two rising beeps when it is back
+- **Signal Log**: writes `signal_log.csv` every second, with SNR, lock, and satellite / rotator position if tracking is used
