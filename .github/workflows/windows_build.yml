@@ -143,6 +143,10 @@ jobs:
           Write-Output "Plugins : $($plugins.Name)"
           Get-ChildItem -File | ForEach-Object { "$($_.Name) $($_.Length)" }
           if ($bad.Count -gt 0) { throw "Plugins that do not load : $bad" }
+          # No TLE updates, as this should not depend on another server being available
+          New-Item -ItemType Directory -Force config | Out-Null
+          Set-Content -Encoding ASCII config\settings.json '{"satdump_general": {"tle_update_interval": {"value": "Never"}}}'
+          Set-Content -Encoding ASCII config\satdump_tles.txt "METEOR-M2 4", "1 59051U 24039A   26351.28252500 -.00000002  00000+0  18730-4 0  9994", "2 59051  98.7293 308.5138 0007262   9.1178 351.0131 14.22446416145290"
           # Empty frames, so nothing to see, but this goes through the whole program
           [IO.File]::WriteAllBytes("$copy\test.cadu", (New-Object byte[] 224000))
           [IO.File]::WriteAllBytes("$copy\test2.cadu", (New-Object byte[] 1024000))
