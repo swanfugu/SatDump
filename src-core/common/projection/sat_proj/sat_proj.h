@@ -33,7 +33,7 @@ namespace satdump
         {
             if (cfg.contains("ephemeris") && cfg["ephemeris"].size() > 1)
                 sat_tracker = std::make_shared<satdump::SatelliteTracker>((nlohmann::json)cfg["ephemeris"]);
-            else if (tle.norad != -1)
+            else // Reports an error if the position is needed, but there is no TLE
                 sat_tracker = std::make_shared<satdump::SatelliteTracker>(tle);
         }
 

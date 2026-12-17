@@ -252,8 +252,9 @@ namespace metop
 
                     for (int i = 0; i < 6; i++)
                         avhrr_products.images[i].image = avhrr_reader.getChannelFilled(i, map, max_fill_lines);
-                    avhrr_products.set_calibration(avhrr_reader.getCalibFilled(map));
+                    avhrr_products.update_calibration(avhrr_reader.getCalibFilled(map));
                     avhrr_products.set_timestamps(map.timestamps);
+                    avhrr_products.set_missing_lines(map.black_lines(avhrr_products.images[0].image));
 
                     avhrr_products.save(fill_directory);
                     dataset.products_list.push_back("AVHRR (Filled)");

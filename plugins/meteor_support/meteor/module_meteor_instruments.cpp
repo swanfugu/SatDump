@@ -333,7 +333,8 @@ namespace meteor
 
                     for (int i = 0; i < 6; i++)
                         msumr_products.images[i].image = msumr_reader.getChannelFilled(i, map, max_fill_lines);
-                    msumr_products.set_calibration(filled_calib_cfg);
+                    msumr_products.update_calibration(filled_calib_cfg);
+                    msumr_products.set_missing_lines(map.black_lines(msumr_products.images[0].image));
                     msumr_products.set_timestamps(map.timestamps);
 
                     msumr_products.save(fill_directory);

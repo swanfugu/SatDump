@@ -232,6 +232,20 @@ namespace satdump
             contents["calibration"]["wavenumbers"][image_index] = wavnb;
         }
 
+        // Lines that were not received, left black. Only for instruments with one line per timestamp
+        void set_missing_lines(const std::vector<int> &lines) { contents["missing_lines"] = lines; }
+        std::vector<int> get_missing_lines()
+        {
+            return contents.contains("missing_lines") ? contents["missing_lines"].get<std::vector<int>>() : std::vector<int>();
+        }
+
+        // Replace the calibration data only, keeping the type, range and wavenumber of each channel
+        void update_calibration(nlohmann::json calib)
+        {
+            for (auto &item : calib.items())
+                contents["calibration"][item.key()] = item.value();
+        }
+
         void set_calibration_type(int image_index, calib_type_t ct)
         {
             contents["calibration"]["type"][image_index] = (int)ct;

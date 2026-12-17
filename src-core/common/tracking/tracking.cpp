@@ -1,4 +1,5 @@
 #include "tracking.h"
+#include "core/exception.h"
 
 extern "C"
 {
@@ -9,7 +10,9 @@ namespace satdump
 {
     SatelliteTracker::SatelliteTracker(TLE tle)
     {
-        satellite_object = predict_parse_tle(tle.line1.c_str(), tle.line2.c_str());
+        // Not having any is fine, as long as the position is not needed (geostationary satellites)
+        if (tle.line1.size() >= 68 && tle.line2.size() >= 68)
+            satellite_object = predict_parse_tle(tle.line1.c_str(), tle.line2.c_str());
     }
 
     SatelliteTracker::SatelliteTracker(nlohmann::json ephem)
@@ -42,7 +45,8 @@ namespace satdump
 
     SatelliteTracker::~SatelliteTracker()
     {
-        predict_destroy_orbital_elements(satellite_object);
+        if (satellite_object != nullptr)
+            predict_destroy_orbital_elements(satellite_object);
         if (interp_x != nullptr)
             delete interp_x;
         if (interp_y != nullptr)
@@ -62,6 +66,10 @@ namespace satdump
         if (satellite_object != nullptr)
         {
             predict_orbit(satellite_object, &satellite_orbit, predict_to_julian_double(utc_time));
+        }
+        else if (interp_x == nullptr)
+        {
+            throw satdump_exception("No TLE available for this satellite!"); // This used to crash
         }
         else
         {
@@ -83,6 +91,10 @@ namespace satdump
         if (satellite_object != nullptr)
         {
             predict_orbit(satellite_object, &satellite_orbit, predict_to_julian_double(utc_time));
+        }
+        else if (interp_x == nullptr)
+        {
+            throw satdump_exception("No TLE available for this satellite!"); // This used to crash
         }
         else
         {

@@ -165,7 +165,7 @@ namespace noaa_metop
             {
                 conv_views[c][0].resize(line);
                 conv_views[c][1].resize(line);
-                for (int i = 0; i < 3; i++)
+                for (int i = 0; i < 3 && i < line; i++) // There may be very few lines, or none
                 {
                     for (int j = 0; j < 2; j++)
                     {

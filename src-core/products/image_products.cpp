@@ -533,6 +533,18 @@ namespace satdump
         return channels_present.size() == 0;
     }
 
+    // Copy the lines that were received only, or the other way around
+    static image::Image copy_received_lines(image::Image &img, const std::vector<int> &received, size_t full_height, bool expand)
+    {
+        image::Image out(img.depth(), img.width(), expand ? full_height : received.size(), img.channels());
+        out.fill(0);
+        for (int c = 0; c < img.channels(); c++)
+            for (size_t i = 0; i < received.size(); i++)
+                image::imemcpy(out, (c * out.height() + (expand ? received[i] : i)) * out.width(),
+                               img, (c * img.height() + (expand ? i : received[i])) * img.width(), img.width());
+        return out;
+    }
+
     image::Image make_composite_from_product(ImageProducts &product, ImageCompositeCfg cfg, float *progress, std::vector<double> *final_timestamps, nlohmann::json *final_metadata)
     {
         std::vector<int> channel_indexes;
@@ -785,6 +797,51 @@ namespace satdump
 
         image::Image rgb_composite;
 
+        // Leave lines that were not received out for now. They would otherwise affect how the rest looks (equalization...),
+        // and not end up black if the composite inverts or calibrates anything
+        std::vector<int> received_lines;
+        std::vector<double> all_timestamps;
+        const size_t full_height = images_obj[0].height();
+        std::vector<int> missing_lines = product.needs_correlation ? std::vector<int>() : product.get_missing_lines();
+        if (missing_lines.size() > 0)
+        {
+            std::vector<bool> is_missing(full_height, false);
+            for (int l : missing_lines)
+                if (l >= 0 && l < (int)full_height)
+                    is_missing[l] = true;
+            for (size_t i = 0; i < full_height; i++)
+                if (!is_missing[i])
+                    received_lines.push_back(i);
+
+            bool usable = received_lines.size() > 0 && (final_timestamps == nullptr || final_timestamps->size() == full_height);
+            for (auto &img : images_obj)
+                usable &= img.height() == full_height;
+
+            if (usable)
+            {
+                for (auto &img : images_obj)
+                    img = copy_received_lines(img, received_lines, full_height, false);
+                if (final_timestamps != nullptr)
+                {
+                    all_timestamps = *final_timestamps;
+                    final_timestamps->clear();
+                    for (int l : received_lines)
+                        final_timestamps->push_back(all_timestamps[l]);
+                }
+            }
+            else
+                received_lines.clear();
+        }
+
+        // And to put them back
+        auto restore_lines = [&]()
+        {
+            if (received_lines.size() > 0 && rgb_composite.size() > 0 && rgb_composite.height() == received_lines.size())
+                rgb_composite = copy_received_lines(rgb_composite, received_lines, full_height, true);
+            if (received_lines.size() > 0 && final_timestamps != nullptr)
+                *final_timestamps = all_timestamps;
+        };
+
         try
         {
             if (cfg.cpp != "")
@@ -841,6 +898,10 @@ namespace satdump
         if (cfg.normalize)
             image::normalize(rgb_composite);
 
+        // This works with the timestamps in the product, so everything has to be there
+        if (cfg.remove_background)
+            restore_lines();
+
         if (cfg.remove_background)
             image::remove_background(rgb_composite, product.get_proj_cfg(), progress);
 
@@ -862,6 +923,8 @@ namespace satdump
                 rgb_composite.set(2, i, lut_image.get(2, val));
             }
         }
+
+        restore_lines();
 
         return rgb_composite;
     }

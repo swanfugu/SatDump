@@ -26,6 +26,22 @@ namespace satdump
         size_t discarded = 0;           // Lines that were in the input, but corrupted
 
         bool changed() const { return inserted > 0 || discarded > 0; }
+
+        // Lines left black, because the gap was too long to interpolate
+        template <typename IMG>
+        std::vector<int> black_lines(IMG &img) const
+        {
+            std::vector<int> lines;
+            for (size_t y = 0; y < source.size() && y < img.height(); y++)
+            {
+                bool black = source[y] == -1;
+                for (size_t x = 0; black && x < img.width(); x++)
+                    black = img.get(0, x, y) == 0;
+                if (black)
+                    lines.push_back(y);
+            }
+            return lines;
+        }
     };
 
     /*

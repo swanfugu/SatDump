@@ -26,7 +26,15 @@ namespace satdump
         std::string pro_directory = std::filesystem::path(dataset_path).parent_path().string();
         for (std::string pro_path : dataset.products_list)
         {
-            process_product(pro_directory + "/" + pro_path);
+            // Don't let a single instrument stop all the others
+            try
+            {
+                process_product(pro_directory + "/" + pro_path);
+            }
+            catch (std::exception &e)
+            {
+                logger->error("Error processing %s : %s", pro_path.c_str(), e.what());
+            }
         }
     }
 }
