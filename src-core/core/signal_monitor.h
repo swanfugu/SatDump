@@ -18,10 +18,21 @@ namespace satdump
     // Settings, shared by all live pipelines. Can be changed at any time
     struct SignalMonitorSettings
     {
-        std::atomic<bool> tone{false};  // Tone following the SNR, to aim by ear
+        enum Sound
+        {
+            SOUND_OFF,
+            SOUND_TONE,  // Tone following the SNR, to aim by ear
+            SOUND_RADIO, // The actual signal, see SignalAudioTap
+            SOUND_DATA,
+            SOUND_COUNT,
+        };
+
+        std::atomic<int> sound{SOUND_OFF};
         std::atomic<bool> alarm{false}; // Alarm when the signal is lost
         std::atomic<bool> log{true};    // Write signal_log.csv in the output folder
         std::atomic<float> volume{0.3};
+
+        static int soundFromName(std::string name); // SOUND_OFF if it does not exist
 
         void load();
         void save();

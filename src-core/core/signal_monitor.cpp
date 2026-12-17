@@ -18,11 +18,21 @@ namespace satdump
 
     namespace
     {
+        const char *sound_names[SignalMonitorSettings::SOUND_COUNT] = {"off", "tone", "radio", "data"};
+
         std::mutex tracking_provider_mtx;
         std::function<nlohmann::json()> tracking_provider;
 
         // Only one pipeline at a time can use the speakers
         std::atomic<bool> audio_in_use{false};
+    }
+
+    int SignalMonitorSettings::soundFromName(std::string name)
+    {
+        for (int i = 0; i < SOUND_COUNT; i++)
+            if (name == sound_names[i])
+                return i;
+        return SOUND_OFF;
     }
 
     void SignalMonitorSettings::load()
@@ -32,7 +42,7 @@ namespace satdump
             if (!config::main_cfg.contains("user") || !config::main_cfg["user"].contains("signal_monitor"))
                 return;
             auto &cfg = config::main_cfg["user"]["signal_monitor"];
-            tone = cfg.value("tone", false);
+            sound = soundFromName(cfg.value("sound", "off"));
             alarm = cfg.value("alarm", false);
             log = cfg.value("log", true);
             volume = cfg.value("volume", 0.3f);
@@ -46,7 +56,7 @@ namespace satdump
     void SignalMonitorSettings::save()
     {
         auto &cfg = config::main_cfg["user"]["signal_monitor"];
-        cfg["tone"] = tone.load();
+        cfg["sound"] = sound_names[sound];
         cfg["alarm"] = alarm.load();
         cfg["log"] = log.load();
         cfg["volume"] = volume.load();
@@ -185,6 +195,7 @@ namespace satdump
         SignalLossDetector detector;
 
         std::shared_ptr<audio::AudioSink> sink;
+        std::vector<float> received(chunk, 0);
         std::vector<int16_t> audio(chunk + 1, 0); // The resampler reads one sample over
         double audio_until = 0;
 
@@ -252,10 +263,15 @@ namespace satdump
             // Get the current status. First SNR available (demodulator), last lock available (furthest decoder)
             float snr = NAN;
             int lock = -1;
+            std::shared_ptr<ProcessingModule> demod;
             for (auto &module : modules)
             {
                 if (std::isnan(snr))
+                {
                     snr = module->live_snr;
+                    if (!std::isnan(snr))
+                        demod = module;
+                }
                 if (module->live_lock != -1)
                     lock = module->live_lock;
             }
@@ -283,20 +299,31 @@ namespace satdump
                 next_log = floor(time) + 1;
 
             // Audio
-            bool tone = signal_monitor_settings.tone, alarm = signal_monitor_settings.alarm;
+            int sound = signal_monitor_settings.sound;
+            bool tone = sound == SignalMonitorSettings::SOUND_TONE, alarm = signal_monitor_settings.alarm;
 
-            if ((tone || alarm) && !sink && !audio_in_use.exchange(true))
+            if ((sound || alarm) && !sink && !audio_in_use.exchange(true))
             {
                 sink = audio::get_default_sink();
                 sink->set_samplerate(samplerate);
                 sink->start();
                 audio_until = time;
             }
-            else if (!tone && !alarm && sink)
+            else if (!sound && !alarm && sink)
             {
                 sink->stop();
                 sink.reset();
                 audio_in_use = false;
+            }
+
+            // The actual signal, if wanted
+            if (demod)
+            {
+                demod->audio_tap.setLocked(detector.isLocked());
+                demod->audio_tap.setMode(!sink                                        ? SignalAudioTap::MODE_OFF
+                                         : sound == SignalMonitorSettings::SOUND_RADIO ? SignalAudioTap::MODE_RADIO
+                                         : sound == SignalMonitorSettings::SOUND_DATA  ? SignalAudioTap::MODE_DATA
+                                                                                       : SignalAudioTap::MODE_OFF);
             }
 
             if (sink)
@@ -317,6 +344,13 @@ namespace satdump
                 while (audio_until < time + buffered)
                 {
                     generator.generate(audio.data(), chunk, samplerate, tone, detector.isLocked(), snr, signal_monitor_settings.volume);
+                    if (demod && (sound == SignalMonitorSettings::SOUND_RADIO || sound == SignalMonitorSettings::SOUND_DATA))
+                    {
+                        demod->audio_tap.read(received.data(), chunk);
+                        const float volume = (std::max)(0.0f, (std::min)(1.0f, signal_monitor_settings.volume.load()));
+                        for (int i = 0; i < chunk; i++)
+                            audio[i] = int16_t((std::max)(-32000.0f, (std::min)(32000.0f, audio[i] + received[i] * volume * 32000.0f)));
+                    }
                     audio[chunk] = audio[chunk - 1];
                     sink->push_samples(audio.data(), chunk);
                     audio_until += double(chunk) / samplerate;

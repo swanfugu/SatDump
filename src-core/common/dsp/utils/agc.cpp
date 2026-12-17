@@ -38,6 +38,9 @@ namespace dsp
             Block<T, T>::output_stream->writeBuf[i] = output;
         }
 
+        if (tap)
+            tap(Block<T, T>::output_stream->writeBuf, nsamples);
+
         Block<T, T>::input_stream->flush();
         Block<T, T>::output_stream->swap(nsamples);
     }

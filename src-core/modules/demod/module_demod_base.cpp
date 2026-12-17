@@ -192,6 +192,11 @@ namespace demod
 
         // AGC
         agc = std::make_shared<dsp::AGCBlock<complex_t>>((resample && resample_here) ? resampler->output_stream : input_data_final_fft, d_agc_rate, 1.0f, 1.0f, 65536);
+
+        // To listen to the signal
+        agc_samplerate = (resample && !resample_here) ? d_samplerate : final_samplerate;
+        agc->tap = [this](const complex_t *samples, int nsamples)
+        { audio_tap.pushRadio(samples, nsamples, agc_samplerate); };
     }
 
     std::vector<ModuleDataType> BaseDemodModule::getInputTypes()

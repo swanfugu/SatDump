@@ -115,6 +115,7 @@ namespace demod
             // Estimate SNR
             snr_estimator.update((complex_t *)rec->output_stream->readBuf, dat_size / 2);
             live_snr = snr = snr_estimator.snr();
+            audio_tap.pushData(rec->output_stream->readBuf, dat_size, d_symbolrate); // To listen to it
 
             if (snr > peak_snr)
                 peak_snr = snr;

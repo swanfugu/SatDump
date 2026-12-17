@@ -13,7 +13,10 @@ The decoding comes from newer versions of SatDump. Scaling is empirical, so valu
 
 ## Signal Monitor (Recorder > Processing)
 Works with any live pipeline that reports SNR or lock.
-- **Signal Tone**: pitch follows the SNR, to aim an antenna by ear. Steady when locked, pulsing when not
+- **Sound** > **Signal tone**: pitch follows the SNR, to aim an antenna by ear. Steady when locked, pulsing when not
+- **Sound** > **Radio**: a few kHz of the actual signal, as on a SSB receiver. If it has a carrier (METEOR and NOAA HRPT, GGAK...), it is a whistle
+  that slides with the doppler, and is retuned when it gets out of range. Other signals only sound like noise
+- **Sound** > **Data**: the demodulated bits, like listening to a modem. Repeating patterns in the data are heard as a buzz, and it turns into noise without a signal
 - **Loss Alarm**: three falling beeps when the signal is lost, two rising beeps when it is back
 - **Signal Log**: writes `signal_log.csv` every second, with SNR, lock, and satellite / rotator position if tracking is used
 

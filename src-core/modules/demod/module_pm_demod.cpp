@@ -146,6 +146,10 @@ namespace demod
             // Update freq
             display_freq = dsp::rad_to_hz(pll->getFreq(), final_samplerate);
 
+            // To listen to it
+            audio_tap.carrier_freq = dsp::rad_to_hz(pll->getFreq(), agc_samplerate);
+            audio_tap.pushData(rec->output_stream->readBuf, dat_size, d_symbolrate);
+
             // Recover if the signal was lost
             float new_freq = 0;
             if (checkCarrier(dat_size, pll->getFreq(), new_freq))

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/signal_audio.h"
 #include <string>
 #include <vector>
 #include <map>
@@ -67,6 +68,8 @@ public:
     std::atomic<float> live_snr{NAN}; // In dB, NAN if not a demodulator
     std::atomic<int> live_lock{-1};   // 1 if locked, 0 if not, -1 if not applicable
     std::atomic<int> live_sync{-1};   // Same, but also 1 if a lock is yet to be confirmed
+
+    satdump::SignalAudioTap audio_tap; // To listen to the signal. Only for demodulators
 
     // Modules after this one in a live pipeline, so a demodulator can know if its output is of any use
     std::vector<std::weak_ptr<ProcessingModule>> live_downstream;

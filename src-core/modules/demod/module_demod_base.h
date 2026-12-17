@@ -61,6 +61,7 @@ namespace demod
         // Computed values
         float final_samplerate;
         float final_sps;
+        float agc_samplerate = 0; // Not the final one if resampling is done later
 
         // Min/Max sample per symbol the demodulator will accept before resampling the input
         float MIN_SPS = 1.1;

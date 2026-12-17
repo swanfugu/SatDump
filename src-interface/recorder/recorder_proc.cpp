@@ -191,8 +191,19 @@ namespace satdump
         bool no_audio = !audio::has_sink();
         if (no_audio)
             style::beginDisabled();
-        checkbox("Signal Tone", settings.tone, "Plays a tone during live processing.\nHigher pitch means better SNR, and it\npulses when there is no lock.");
-        ImGui::SameLine();
+        int sound = settings.sound;
+        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.6f);
+        if (ImGui::Combo("Sound##signalmonitor", &sound, "Off\0Signal tone\0Radio (actual signal)\0Data (received bits)\0"))
+        {
+            settings.sound = sound;
+            changed = true;
+        }
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("%s", "Played during live processing.\n"
+                                    "Signal tone : higher pitch means better SNR, and it pulses when there is no lock\n"
+                                    "Radio : a few kHz of the actual signal, as on a SSB receiver. If it has a carrier\n"
+                                    "(METEOR and NOAA HRPT...), it is a whistle that slides with the doppler\n"
+                                    "Data : the demodulated bits, like listening to a modem");
         checkbox("Loss Alarm", settings.alarm, "Beeps when the signal is lost during live processing,\nand again when it is back.");
         float volume = settings.volume;
         ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.6f);

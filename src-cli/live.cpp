@@ -48,14 +48,16 @@ int main_live(int argc, char *argv[])
 
     // Can also be set in the UI
     if (parameters.contains("signal_tone"))
-        satdump::signal_monitor_settings.tone = parameters["signal_tone"].get<bool>();
+        satdump::signal_monitor_settings.sound = parameters["signal_tone"].get<bool>() ? satdump::SignalMonitorSettings::SOUND_TONE : satdump::SignalMonitorSettings::SOUND_OFF;
+    if (parameters.contains("signal_sound")) // off, tone, radio or data
+        satdump::signal_monitor_settings.sound = satdump::SignalMonitorSettings::soundFromName(parameters["signal_sound"].get<std::string>());
     if (parameters.contains("signal_alarm"))
         satdump::signal_monitor_settings.alarm = parameters["signal_alarm"].get<bool>();
     if (parameters.contains("signal_log"))
         satdump::signal_monitor_settings.log = parameters["signal_log"].get<bool>();
     if (parameters.contains("signal_volume"))
         satdump::signal_monitor_settings.volume = parameters["signal_volume"].get<float>();
-    if (satdump::signal_monitor_settings.tone || satdump::signal_monitor_settings.alarm)
+    if (satdump::signal_monitor_settings.sound || satdump::signal_monitor_settings.alarm)
         audio::registerSinks();
 
     if (parameters.contains("client"))
